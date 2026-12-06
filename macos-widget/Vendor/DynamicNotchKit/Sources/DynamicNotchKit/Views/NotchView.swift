@@ -20,7 +20,9 @@ struct NativeGlassBackground: NSViewRepresentable {
         if #available(macOS 26.0, *) {
             let v = NSGlassEffectView()
             v.cornerRadius = 22
-            v.style = .clear
+            v.style = .regular
+            v.appearance = NSAppearance(named: .darkAqua)
+            v.tintColor = NSColor(calibratedRed: 0.06, green: 0.08, blue: 0.12, alpha: 0.48)
             return v
         }
         let v = NSVisualEffectView()
@@ -88,17 +90,29 @@ struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded
                     ZStack(alignment: .top) {
                         NativeGlassBackground()
                             .padding(.horizontal, topCornerRadius)
-                            .padding(.top, max(0, dynamicNotch.notchSize.height - 22))
-                        Rectangle()
-                            .foregroundStyle(.black)
-                            .frame(height: dynamicNotch.notchSize.height)
-                            .mask {
-                                NotchShape(
-                                    topCornerRadius: topCornerRadius,
-                                    bottomCornerRadius: 0
-                                )
-                                .padding(.horizontal, 0.5)
-                            }
+                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            .fill(Color(red: 0.05, green: 0.06, blue: 0.10).opacity(0.28))
+                            .padding(.horizontal, topCornerRadius)
+                        VStack(spacing: 0) {
+                            Rectangle()
+                                .foregroundStyle(.black)
+                                .frame(height: dynamicNotch.notchSize.height)
+                                .mask {
+                                    NotchShape(
+                                        topCornerRadius: topCornerRadius,
+                                        bottomCornerRadius: 0
+                                    )
+                                    .padding(.horizontal, 0.5)
+                                }
+                            LinearGradient(
+                                colors: [.black, .black.opacity(0.45), .clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: 48)
+                            .padding(.horizontal, topCornerRadius)
+                            Spacer(minLength: 0)
+                        }
                     }
                 } else {
                     Rectangle()

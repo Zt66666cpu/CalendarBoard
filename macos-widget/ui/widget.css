@@ -4,8 +4,8 @@
   --card-hover: rgba(255, 255, 255, 0.12);
   --border-subtle: rgba(255, 255, 255, 0.10);
   --text: #ffffff;
-  --muted: rgba(255, 255, 255, 0.64);
-  --dim: rgba(255, 255, 255, 0.42);
+  --muted: rgba(255, 255, 255, 0.78);
+  --dim: rgba(255, 255, 255, 0.56);
   --course: #7dd3fc;
   --todo: #fbbf24;
   --schedule: #fda4af;
@@ -1203,9 +1203,15 @@ body.surface-quickAdd .quick-add-view {
 .day-cell {
   position: relative;
   isolation: isolate;
+  background: rgba(14, 18, 28, 0.36);
   box-shadow:
     inset 1px 1px 0 rgba(255, 255, 255, 0.45),
     inset -1px -1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.entry-card:hover,
+.day-cell:hover {
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .entry-card::before,
