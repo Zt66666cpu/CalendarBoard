@@ -35,10 +35,17 @@ public final class ReminderReceiver extends BroadcastReceiver {
     static final String ACTION_AHEAD = "com.calendarboard.widget.ACTION_AHEAD";
     static final String ACTION_ISLAND = "com.calendarboard.widget.ACTION_ISLAND";
     static final String ACTION_ISLAND_DISMISSED = "com.calendarboard.widget.ACTION_ISLAND_DISMISSED";
+    static final String ACTION_SNOOZE_1H = "com.calendarboard.widget.ACTION_SNOOZE_1H";
+    static final String ACTION_POSTPONE_TOMORROW = "com.calendarboard.widget.ACTION_POSTPONE_TOMORROW";
+    static final String ACTION_MUTE_TODAY = "com.calendarboard.widget.ACTION_MUTE_TODAY";
 
     static final String EXTRA_ROW_ID = "row_id";
     static final String EXTRA_NOTIFICATION_ID = "notification_id";
     static final String EXTRA_DISMISS_KEY = "dismiss_key";
+    static final String EXTRA_SNOOZE_TITLE = "snooze_title";
+    static final String EXTRA_SNOOZE_BODY = "snooze_body";
+    static final String EXTRA_SNOOZE_CHANNEL = "snooze_channel";
+    static final String EXTRA_SNOOZE_FIRE = "snooze_fire";
 
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     private static final ExecutorService IO = Executors.newCachedThreadPool();
@@ -52,6 +59,10 @@ public final class ReminderReceiver extends BroadcastReceiver {
         int notificationId = intent == null
                 ? 0
                 : intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0);
+        String snoozeTitle = intent == null ? "" : intent.getStringExtra(EXTRA_SNOOZE_TITLE);
+        String snoozeBody = intent == null ? "" : intent.getStringExtra(EXTRA_SNOOZE_BODY);
+        String snoozeChannel = intent == null ? "" : intent.getStringExtra(EXTRA_SNOOZE_CHANNEL);
+        boolean snoozeFire = intent != null && intent.getBooleanExtra(EXTRA_SNOOZE_FIRE, false);
 
         final PendingResult pendingResult = goAsync();
         final Context target = app;
@@ -59,6 +70,9 @@ public final class ReminderReceiver extends BroadcastReceiver {
         final String receivedRowId = rowId == null ? "" : rowId;
         final String receivedDismissKey = dismissKey == null ? "" : dismissKey;
         final int receivedNotificationId = notificationId;
+        final String receivedSnoozeTitle = snoozeTitle == null ? "" : snoozeTitle;
+        final String receivedSnoozeBody = snoozeBody == null ? "" : snoozeBody;
+        final String receivedSnoozeChannel = snoozeChannel == null ? "" : snoozeChannel;
 
         WORK.execute(() -> {
             try {
@@ -68,6 +82,24 @@ public final class ReminderReceiver extends BroadcastReceiver {
                     handleIslandTick(target);
                 } else if (ACTION_ISLAND_DISMISSED.equals(receivedAction)) {
                     Notifier.markIslandDismissed(target, receivedDismissKey);
+                } else if (ACTION_SNOOZE_1H.equals(receivedAction)) {
+                    if (snoozeFire) {
+                        Notifier.sendSnoozedReminder(target, receivedRowId, receivedSnoozeTitle,
+                                receivedSnoozeBody, receivedSnoozeChannel, receivedDismissKey);
+                    } else {
+                        if (receivedNotificationId != 0) {
+                            NotificationManagerCompat.from(target).cancel(receivedNotificationId);
+                        }
+                        ReminderScheduler.scheduleSnooze1h(target, receivedRowId, receivedSnoozeTitle,
+                                receivedSnoozeBody, receivedSnoozeChannel, receivedDismissKey);
+                    }
+                } else if (ACTION_POSTPONE_TOMORROW.equals(receivedAction)) {
+                    postponeTomorrow(target, receivedRowId, receivedNotificationId);
+                } else if (ACTION_MUTE_TODAY.equals(receivedAction)) {
+                    Notifier.markIslandDismissed(target, receivedDismissKey);
+                    if (receivedNotificationId != 0) {
+                        NotificationManagerCompat.from(target).cancel(receivedNotificationId);
+                    }
                 } else {
                     handleBroadcast(target, receivedAction, receivedRowId);
                 }
@@ -105,6 +137,25 @@ public final class ReminderReceiver extends BroadcastReceiver {
             return;
         }
         NotificationManagerCompat.from(context).cancel(notificationId);
+        JSONObject updated = SessionStore.cache(context);
+        Notifier.updateIsland(context, updated);
+        CalendarWidget.renderAll(context);
+        ReminderScheduler.rescheduleAll(context);
+    }
+
+    private static void postponeTomorrow(Context context, String rowId, int notificationId) {
+        if (rowId.isEmpty()) return;
+        JSONObject cache = SessionStore.cache(context);
+        JSONObject item = findItem(cache, rowId);
+        if (item == null || Items.isDeadline(item)) return;
+        String tomorrowIso = LocalDate.now().plusDays(1).toString();
+        try {
+            CalendarApi.patchPayload(context, rowId, Items.applyPostpone(item, tomorrowIso));
+        } catch (Exception error) {
+            Log.e(TAG, "顺延待办失败：" + rowId, error);
+            return;
+        }
+        if (notificationId != 0) NotificationManagerCompat.from(context).cancel(notificationId);
         JSONObject updated = SessionStore.cache(context);
         Notifier.updateIsland(context, updated);
         CalendarWidget.renderAll(context);

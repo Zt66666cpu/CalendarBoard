@@ -223,12 +223,38 @@ final class ReminderScheduler {
                                                 int requestCode, String action, String rowId) {
         if (atMs <= System.currentTimeMillis()) return;
         PendingIntent pending = alarmIntent(context, requestCode, action, rowId);
+        scheduleExactOrFallback(alarms, atMs, pending);
+    }
+
+    private static void scheduleExactOrFallback(AlarmManager alarms, long atMs,
+                                                PendingIntent pending) {
+        if (alarms == null || pending == null || atMs <= System.currentTimeMillis()) return;
         boolean exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms();
         if (exact) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pending);
         } else {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pending);
         }
+    }
+
+    static synchronized void scheduleSnooze1h(Context context, String rowId, String title,
+                                              String body, String channel, String dismissKey) {
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        if (app == null) app = context;
+        AlarmManager alarms = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
+        if (alarms == null) return;
+        Intent intent = new Intent(app, ReminderReceiver.class)
+                .setAction(ReminderReceiver.ACTION_SNOOZE_1H)
+                .putExtra(ReminderReceiver.EXTRA_ROW_ID, rowId == null ? "" : rowId)
+                .putExtra(ReminderReceiver.EXTRA_SNOOZE_TITLE, title == null ? "" : title)
+                .putExtra(ReminderReceiver.EXTRA_SNOOZE_BODY, body == null ? "" : body)
+                .putExtra(ReminderReceiver.EXTRA_SNOOZE_CHANNEL, channel == null ? "" : channel)
+                .putExtra(ReminderReceiver.EXTRA_DISMISS_KEY, dismissKey == null ? "" : dismissKey)
+                .putExtra(ReminderReceiver.EXTRA_SNOOZE_FIRE, true);
+        PendingIntent pending = PendingIntent.getBroadcast(app, Notifier.REQ_SNOOZE_1H, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        scheduleExactOrFallback(alarms, System.currentTimeMillis() + 3_600_000L, pending);
     }
 
     private static void cancelAlarm(Context context, AlarmManager alarms, int requestCode,

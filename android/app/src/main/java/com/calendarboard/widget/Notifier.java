@@ -66,6 +66,9 @@ final class Notifier {
     private static final int REQ_OPEN_REVIEW = 7102;
     private static final int REQ_ISLAND_DISMISSED = 7103;
     private static final int REQ_ISLAND_COMPLETE = 7104;
+    static final int REQ_SNOOZE_1H = 7201;
+    private static final int REQ_POSTPONE_TOMORROW = 7202;
+    private static final int REQ_MUTE_TODAY = 7203;
     private static final DateTimeFormatter HH_MM =
             DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
 
@@ -311,14 +314,11 @@ final class Notifier {
         if ("待办".equals(type) && !readOnly && notificationId == ID_ISLAND) {
             String rowId = rowIdOf(item);
             if (!rowId.isEmpty()) {
-                Intent complete = new Intent(context, ReminderReceiver.class)
-                        .setAction(ReminderReceiver.ACTION_COMPLETE_TODO)
-                        .putExtra(ReminderReceiver.EXTRA_ROW_ID, rowId)
-                        .putExtra(ReminderReceiver.EXTRA_NOTIFICATION_ID, notificationId);
-                PendingIntent completeIntent = PendingIntent.getBroadcast(context,
-                        REQ_ISLAND_COMPLETE, complete,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                note.addAction(R.drawable.ic_check, "完成", completeIntent);
+                String key = (dismissKey == null || dismissKey.isEmpty())
+                        ? IslandPlanner.dismissKey(item, LocalDate.now())
+                        : dismissKey;
+                addTodoQuickActions(note, context, item, rowId, notificationId, REQ_ISLAND_COMPLETE,
+                        heading, baseLine, CHANNEL_ISLAND, key);
             }
         }
 
@@ -694,18 +694,16 @@ final class Notifier {
         }
 
         int notificationId = rowId.hashCode();
+        String aheadTitle = "30 分钟后 · " + item.optString("title", "事项");
+        String aheadBody = body.toString();
         NotificationCompat.Builder note = builder(context, CHANNEL_AHEAD)
-                .setContentTitle("30 分钟后 · " + item.optString("title", "事项"))
-                .setContentText(body.toString());
+                .setContentTitle(aheadTitle)
+                .setContentText(aheadBody);
 
-        if ("待办".equals(item.optString("type", "")) && !readOnly) {
-            Intent complete = new Intent(context, ReminderReceiver.class)
-                    .setAction(ReminderReceiver.ACTION_COMPLETE_TODO)
-                    .putExtra(ReminderReceiver.EXTRA_ROW_ID, rowId)
-                    .putExtra(ReminderReceiver.EXTRA_NOTIFICATION_ID, notificationId);
-            PendingIntent completeIntent = PendingIntent.getBroadcast(context, notificationId,
-                    complete, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            note.addAction(R.drawable.ic_check, "完成", completeIntent);
+        if ("待办".equals(item.optString("type", "")) && !readOnly && !rowId.isEmpty()) {
+            String key = IslandPlanner.dismissKey(item, LocalDate.now());
+            addTodoQuickActions(note, context, item, rowId, notificationId, notificationId,
+                    aheadTitle, aheadBody, CHANNEL_AHEAD, key);
         }
 
         deliver(context, notificationId, note);
@@ -714,6 +712,83 @@ final class Notifier {
         if (oldSent != null) nextSent.addAll(oldSent);
         nextSent.add(key);
         prefs.edit().putStringSet(sentKey, nextSent).apply();
+    }
+
+    static void sendSnoozedReminder(Context context, String rowId, String title,
+                                    String body, String channel, String dismissKey) {
+        if (context == null) return;
+        ensureChannels(context);
+        String targetChannel = (channel == null || channel.isEmpty()) ? CHANNEL_AHEAD : channel;
+        String safeTitle = (title == null || title.isEmpty()) ? "待办提醒" : title;
+        String safeBody = body == null ? "" : body;
+        int notificationId = (rowId != null && !rowId.isEmpty()) ? rowId.hashCode() : ID_AHEAD_FALLBACK;
+
+        NotificationCompat.Builder note = builder(context, targetChannel)
+                .setContentTitle(safeTitle)
+                .setContentText(safeBody)
+                .setStyle(new NotificationCompat.BigTextStyle()
+                        .setBigContentTitle(safeTitle)
+                        .bigText(safeBody));
+
+        JSONObject cache = SessionStore.cache(context);
+        if (!isReadOnly(cache) && rowId != null && !rowId.isEmpty()) {
+            for (JSONObject item : allItems(cache)) {
+                if (rowId.equals(rowIdOf(item)) && "待办".equals(item.optString("type", ""))) {
+                    String key = (dismissKey == null || dismissKey.isEmpty())
+                            ? IslandPlanner.dismissKey(item, LocalDate.now())
+                            : dismissKey;
+                    addTodoQuickActions(note, context, item, rowId, notificationId, notificationId,
+                            safeTitle, safeBody, targetChannel, key);
+                    break;
+                }
+            }
+        }
+        deliver(context, notificationId, note);
+    }
+
+    private static final int ID_AHEAD_FALLBACK = 6101;
+
+    private static void addTodoQuickActions(NotificationCompat.Builder note, Context context,
+                                            JSONObject item, String rowId, int notificationId,
+                                            int completeReqCode, String title, String body,
+                                            String channel, String dismissKey) {
+        Intent complete = new Intent(context, ReminderReceiver.class)
+                .setAction(ReminderReceiver.ACTION_COMPLETE_TODO)
+                .putExtra(ReminderReceiver.EXTRA_ROW_ID, rowId)
+                .putExtra(ReminderReceiver.EXTRA_NOTIFICATION_ID, notificationId);
+        PendingIntent completeIntent = PendingIntent.getBroadcast(context, completeReqCode,
+                complete, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        note.addAction(R.drawable.ic_check, "完成", completeIntent);
+
+        Intent snooze = new Intent(context, ReminderReceiver.class)
+                .setAction(ReminderReceiver.ACTION_SNOOZE_1H)
+                .putExtra(ReminderReceiver.EXTRA_ROW_ID, rowId)
+                .putExtra(ReminderReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+                .putExtra(ReminderReceiver.EXTRA_DISMISS_KEY, dismissKey)
+                .putExtra(ReminderReceiver.EXTRA_SNOOZE_TITLE, title)
+                .putExtra(ReminderReceiver.EXTRA_SNOOZE_BODY, body)
+                .putExtra(ReminderReceiver.EXTRA_SNOOZE_CHANNEL, channel);
+        PendingIntent snoozeIntent = PendingIntent.getBroadcast(context, REQ_SNOOZE_1H,
+                snooze, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        note.addAction(R.drawable.ic_bell, "1 小时后提醒", snoozeIntent);
+
+        if (Items.isDeadline(item)) {
+            Intent mute = new Intent(context, ReminderReceiver.class)
+                    .setAction(ReminderReceiver.ACTION_MUTE_TODAY)
+                    .putExtra(ReminderReceiver.EXTRA_NOTIFICATION_ID, notificationId)
+                    .putExtra(ReminderReceiver.EXTRA_DISMISS_KEY, dismissKey);
+            PendingIntent muteIntent = PendingIntent.getBroadcast(context, REQ_MUTE_TODAY,
+                    mute, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            note.addAction(R.drawable.ic_close, "今天不再提醒", muteIntent);
+        } else {
+            Intent postpone = new Intent(context, ReminderReceiver.class)
+                    .setAction(ReminderReceiver.ACTION_POSTPONE_TOMORROW)
+                    .putExtra(ReminderReceiver.EXTRA_ROW_ID, rowId)
+                    .putExtra(ReminderReceiver.EXTRA_NOTIFICATION_ID, notificationId);
+            PendingIntent postponeIntent = PendingIntent.getBroadcast(context, REQ_POSTPONE_TOMORROW,
+                    postpone, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            note.addAction(R.drawable.ic_review, "推到明天", postponeIntent);
+        }
     }
 
     static void sendTestNotifications(Context context) {
