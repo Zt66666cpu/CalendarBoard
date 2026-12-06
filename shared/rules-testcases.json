@@ -562,5 +562,49 @@
       "termWeeks": 20
     },
     "pageSize": 1000
-  }
+  },
+  "deadlineDataset": [
+    {"id":"dl-today","title":"dl-today","type":"待办","date":"2026-12-07","startTime":"23:00","due":true},
+    {"id":"dl-tomorrow-timed","title":"dl-tomorrow-timed","type":"待办","date":"2026-12-08","startTime":"09:00","due":true},
+    {"id":"dl-tomorrow","title":"dl-tomorrow","type":"待办","date":"2026-12-08","due":true},
+    {"id":"dl-3","title":"dl-3","type":"待办","date":"2026-12-10","due":true},
+    {"id":"dl-startby-today","title":"dl-startby-today","type":"待办","date":"2026-12-11","due":true,"effortHours":8},
+    {"id":"dl-7-default","title":"dl-7-default","type":"待办","date":"2026-12-14","due":true},
+    {"id":"dl-effort-start","title":"dl-effort-start","type":"待办","date":"2026-12-20","due":true,"effortHours":30},
+    {"id":"dl-8","title":"dl-8","type":"待办","date":"2026-12-15","due":true},
+    {"id":"dl-lead0-future","title":"dl-lead0-future","type":"待办","date":"2026-12-09","due":true,"leadDays":0},
+    {"id":"dl-lead-str","title":"dl-lead-str","type":"待办","date":"2026-12-14","due":true,"leadDays":"3"},
+    {"id":"dl-done","title":"dl-done","type":"待办","date":"2026-12-08","due":true,"done":true},
+    {"id":"dl-dropped","title":"dl-dropped","type":"待办","date":"2026-12-08","due":true,"status":"dropped"},
+    {"id":"dl-overdue","title":"dl-overdue","type":"待办","date":"2026-12-06","due":true},
+    {"id":"sched-due","title":"sched-due","type":"日程","date":"2026-12-08","due":true},
+    {"id":"dl-string","title":"dl-string","type":"待办","date":"2026-12-08","due":"true"}
+  ],
+  "deadlineCountdown": [
+    {"today":"2026-12-07","expected":[
+      {"id":"dl-today","daysLeft":0,"startBy":null,"level":"today"},
+      {"id":"dl-tomorrow-timed","daysLeft":1,"startBy":null,"level":"urgent"},
+      {"id":"dl-tomorrow","daysLeft":1,"startBy":null,"level":"urgent"},
+      {"id":"dl-3","daysLeft":3,"startBy":null,"level":"urgent"},
+      {"id":"dl-startby-today","daysLeft":4,"startBy":"2026-12-07","level":"soon"},
+      {"id":"dl-7-default","daysLeft":7,"startBy":null,"level":"soon"},
+      {"id":"dl-effort-start","daysLeft":13,"startBy":"2026-12-05","level":"soon"}
+    ]},
+    {"today":"2026-12-14","expected":[
+      {"id":"dl-7-default","daysLeft":0,"startBy":null,"level":"today"},
+      {"id":"dl-lead-str","daysLeft":0,"startBy":null,"level":"today"},
+      {"id":"dl-8","daysLeft":1,"startBy":null,"level":"urgent"},
+      {"id":"dl-effort-start","daysLeft":6,"startBy":"2026-12-05","level":"soon"}
+    ]}
+  ],
+  "deadlineAlerts": [
+    {"today":"2026-12-07","expected":[
+      {"id":"dl-today","reason":"due"},{"id":"dl-tomorrow-timed","reason":"due"},
+      {"id":"dl-tomorrow","reason":"due"},{"id":"dl-3","reason":"due"},
+      {"id":"dl-startby-today","reason":"start"}
+    ]},
+    {"today":"2026-12-14","expected":[
+      {"id":"dl-7-default","reason":"due"},{"id":"dl-lead-str","reason":"due"},{"id":"dl-8","reason":"due"}
+    ]}
+  ]
 }

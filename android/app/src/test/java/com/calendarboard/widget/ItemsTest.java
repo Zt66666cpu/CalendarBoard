@@ -23,6 +23,7 @@ import com.calendarboard.widget.Items.ArchiveGroup;
 import com.calendarboard.widget.Items.CourseSlot;
 import com.calendarboard.widget.Items.DayDots;
 import com.calendarboard.widget.Items.DayItemsResult;
+import com.calendarboard.widget.Items.DeadlineEntry;
 import com.calendarboard.widget.Items.NowNext;
 import com.calendarboard.widget.Items.WeekDay;
 
@@ -367,6 +368,50 @@ public class ItemsTest {
         JSONObject restoredDone = Items.applyRestore(findItem("done-today"));
         assertFalse(restoredDone.getBoolean("done"));
         assertFalse(restoredDone.has("completedAt"));
+    }
+
+    @Test
+    public void deadlineCountdownMatchesCases() throws Exception {
+        List<JSONObject> deadlineDataset = toList(cases.getJSONArray("deadlineDataset"));
+        JSONArray entries = cases.getJSONArray("deadlineCountdown");
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            String today = entry.getString("today");
+            List<DeadlineEntry> actual = Items.deadlineCountdown(deadlineDataset, today);
+            JSONArray expected = entry.getJSONArray("expected");
+            assertEquals(today + " count", expected.length(), actual.size());
+            for (int j = 0; j < expected.length(); j++) {
+                JSONObject exp = expected.getJSONObject(j);
+                DeadlineEntry act = actual.get(j);
+                assertEquals(today + " id[" + j + "]", exp.getString("id"), act.item.optString("id"));
+                assertEquals(today + " daysLeft[" + j + "]", exp.getInt("daysLeft"), act.daysLeft);
+                if (exp.isNull("startBy")) {
+                    assertNull(today + " startBy[" + j + "]", act.startBy);
+                } else {
+                    assertEquals(today + " startBy[" + j + "]", exp.getString("startBy"), act.startBy);
+                }
+                assertEquals(today + " level[" + j + "]", exp.getString("level"), act.level);
+            }
+        }
+    }
+
+    @Test
+    public void deadlineAlertsMatchesCases() throws Exception {
+        List<JSONObject> deadlineDataset = toList(cases.getJSONArray("deadlineDataset"));
+        JSONArray entries = cases.getJSONArray("deadlineAlerts");
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            String today = entry.getString("today");
+            List<DeadlineEntry> actual = Items.deadlineAlerts(deadlineDataset, today);
+            JSONArray expected = entry.getJSONArray("expected");
+            assertEquals(today + " count", expected.length(), actual.size());
+            for (int j = 0; j < expected.length(); j++) {
+                JSONObject exp = expected.getJSONObject(j);
+                DeadlineEntry act = actual.get(j);
+                assertEquals(today + " id[" + j + "]", exp.getString("id"), act.item.optString("id"));
+                assertEquals(today + " reason[" + j + "]", exp.getString("reason"), act.reason);
+            }
+        }
     }
 
     // ------------------------------------------------------------------

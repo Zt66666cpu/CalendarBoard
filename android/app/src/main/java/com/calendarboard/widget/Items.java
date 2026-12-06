@@ -164,6 +164,105 @@ final class Items {
                 && text(p, "date").compareTo(today) < 0;
     }
 
+    static final int DEFAULT_LEAD_DAYS = 7;
+    static final int DAILY_EFFORT_HOURS = 2;
+
+    static boolean isDeadline(JSONObject p) {
+        return p != null && "待办".equals(p.optString("type")) && Boolean.TRUE.equals(p.opt("due"));
+    }
+
+    static int normalizeLeadDays(Object v) {
+        if (v == null || JSONObject.NULL.equals(v) || v instanceof Boolean) {
+            return DEFAULT_LEAD_DAYS;
+        }
+        double n;
+        if (v instanceof Number) {
+            n = ((Number) v).doubleValue();
+        } else if (v instanceof String) {
+            String s = (String) v;
+            if (s.isEmpty()) return DEFAULT_LEAD_DAYS;
+            try {
+                n = Double.parseDouble(s);
+            } catch (NumberFormatException error) {
+                return DEFAULT_LEAD_DAYS;
+            }
+        } else {
+            return DEFAULT_LEAD_DAYS;
+        }
+        if (Double.isNaN(n) || Double.isInfinite(n) || n != Math.rint(n)) {
+            return DEFAULT_LEAD_DAYS;
+        }
+        return n >= 0 && n <= 60 ? (int) n : DEFAULT_LEAD_DAYS;
+    }
+
+    static Double normalizeEffortHours(Object v) {
+        if (v == null || JSONObject.NULL.equals(v) || v instanceof Boolean) {
+            return null;
+        }
+        double n;
+        if (v instanceof Number) {
+            n = ((Number) v).doubleValue();
+        } else if (v instanceof String) {
+            String s = (String) v;
+            if (s.isEmpty()) return null;
+            try {
+                n = Double.parseDouble(s);
+            } catch (NumberFormatException error) {
+                return null;
+            }
+        } else {
+            return null;
+        }
+        return !Double.isNaN(n) && !Double.isInfinite(n) && n >= 0.5 && n <= 200.0
+                ? Double.valueOf(n)
+                : null;
+    }
+
+    static String startByDate(JSONObject p) {
+        if (!isDeadline(p) || !hasText(p, "date")) return null;
+        Double hours = normalizeEffortHours(p.opt("effortHours"));
+        if (hours == null) return null;
+        int offset = -Math.max(1, (int) Math.ceil(hours.doubleValue() / (double) DAILY_EFFORT_HOURS));
+        return addDaysIso(text(p, "date"), offset);
+    }
+
+    static List<DeadlineEntry> deadlineCountdown(List<JSONObject> items, String today) {
+        List<DeadlineEntry> result = new ArrayList<>();
+        if (items == null || today == null || today.isEmpty()) return result;
+        LocalDate todayDate = LocalDate.parse(today);
+        for (JSONObject item : items) {
+            if (!isDeadline(item) || isDone(item) || isDropped(item) || !hasText(item, "date")) {
+                continue;
+            }
+            String date = text(item, "date");
+            if (date.compareTo(today) < 0) continue;
+            int daysLeft = (int) ChronoUnit.DAYS.between(todayDate, LocalDate.parse(date));
+            String startBy = startByDate(item);
+            boolean inLead = daysLeft <= normalizeLeadDays(item.opt("leadDays"));
+            boolean started = startBy != null && startBy.compareTo(today) <= 0;
+            if (!inLead && !started) continue;
+            String level = daysLeft == 0 ? "today" : (daysLeft <= 3 ? "urgent" : "soon");
+            result.add(new DeadlineEntry(item, daysLeft, startBy, level, null));
+        }
+        result.sort((a, b) -> {
+            int cmp = Integer.compare(a.daysLeft, b.daysLeft);
+            return cmp != 0 ? cmp : byTime(a.item, b.item);
+        });
+        return result;
+    }
+
+    static List<DeadlineEntry> deadlineAlerts(List<JSONObject> items, String today) {
+        List<DeadlineEntry> result = new ArrayList<>();
+        for (DeadlineEntry e : deadlineCountdown(items, today)) {
+            boolean dueAlert = e.daysLeft == 0 || e.daysLeft == 1 || e.daysLeft == 3;
+            boolean startAlert = today != null && today.equals(e.startBy);
+            if (!dueAlert && !startAlert) continue;
+            String reason = startAlert ? "start" : "due";
+            result.add(new DeadlineEntry(e.item, e.daysLeft, e.startBy, e.level, reason));
+        }
+        return result;
+    }
+
     // ------------------------------------------------------------------
     // View data (implementation plan P1.1)
     // ------------------------------------------------------------------
@@ -756,6 +855,22 @@ final class Items {
             this.current = current;
             this.next = next;
             this.freeUntil = freeUntil;
+        }
+    }
+
+    static final class DeadlineEntry {
+        final JSONObject item;
+        final int daysLeft;
+        final String startBy;   // 可为 null
+        final String level;     // today / urgent / soon
+        final String reason;    // 仅 deadlineAlerts 填 due / start，其余为 null
+
+        DeadlineEntry(JSONObject item, int daysLeft, String startBy, String level, String reason) {
+            this.item = item;
+            this.daysLeft = daysLeft;
+            this.startBy = startBy;
+            this.level = level;
+            this.reason = reason;
         }
     }
 }

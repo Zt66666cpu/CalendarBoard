@@ -520,3 +520,25 @@ test('同一行 id 的写队列串行，不同行互不阻塞且失败不阻断�
   });
   assert.equal(events.at(-1), 'c2');
 });
+
+test('deadlineCountdown 截止倒计时筛选、起始建议与排序', () => {
+  for (const testcase of testcases.deadlineCountdown) {
+    const actual = CBCore.deadlineCountdown(testcases.deadlineDataset, testcase.today).map((entry) => ({
+      id: entry.item.id,
+      daysLeft: entry.daysLeft,
+      startBy: entry.startBy,
+      level: entry.level,
+    }));
+    assert.deepEqual(actual, testcase.expected, testcase.today);
+  }
+});
+
+test('deadlineAlerts 截止晨间提醒筛选与原因', () => {
+  for (const testcase of testcases.deadlineAlerts) {
+    const actual = CBCore.deadlineAlerts(testcases.deadlineDataset, testcase.today).map((entry) => ({
+      id: entry.item.id,
+      reason: entry.reason,
+    }));
+    assert.deepEqual(actual, testcase.expected, testcase.today);
+  }
+});

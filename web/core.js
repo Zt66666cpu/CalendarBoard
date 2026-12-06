@@ -164,6 +164,59 @@
     );
   }
 
+  const DEFAULT_LEAD_DAYS = 7;
+  const DAILY_EFFORT_HOURS = 2;
+
+  function isDeadline(p) {
+    return Boolean(p && p.type === '待办' && p.due === true);
+  }
+
+  function normalizeLeadDays(v) {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return DEFAULT_LEAD_DAYS;
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 0 && n <= 60 ? n : DEFAULT_LEAD_DAYS;
+  }
+
+  function normalizeEffortHours(v) {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0.5 && n <= 200 ? n : null;
+  }
+
+  function startByDate(p) {
+    if (!isDeadline(p) || !p.date) return null;
+    const hours = normalizeEffortHours(p.effortHours);
+    if (hours === null) return null;
+    return addDays(p.date, -Math.max(1, Math.ceil(hours / DAILY_EFFORT_HOURS)));
+  }
+
+  function daysBetween(fromIso, toIso) {
+    return Math.round((parseDate(toIso) - parseDate(fromIso)) / 86400000);
+  }
+
+  function deadlineCountdown(items, today) {
+    const rows = (Array.isArray(items) ? items : [])
+      .filter((p) => isDeadline(p) && !isDone(p) && !isDropped(p) && p.date && p.date >= today);
+    const result = [];
+    for (const item of rows) {
+      const daysLeft = daysBetween(today, item.date);
+      const startBy = startByDate(item);
+      const inLead = daysLeft <= normalizeLeadDays(item.leadDays);
+      const started = startBy !== null && startBy <= today;
+      if (!inLead && !started) continue;
+      const level = daysLeft === 0 ? 'today' : (daysLeft <= 3 ? 'urgent' : 'soon');
+      result.push({ item, daysLeft, startBy, level });
+    }
+    result.sort((a, b) => (a.daysLeft - b.daysLeft) || byTime(a.item, b.item));
+    return result;
+  }
+
+  function deadlineAlerts(items, today) {
+    return deadlineCountdown(items, today)
+      .filter((e) => e.daysLeft === 0 || e.daysLeft === 1 || e.daysLeft === 3 || e.startBy === today)
+      .map((e) => Object.assign({}, e, { reason: e.startBy === today ? 'start' : 'due' }));
+  }
+
   function dayItems(items, iso, today, recentDoneIds) {
     const isRecent = (p) => Boolean(
       p &&
@@ -697,6 +750,11 @@
     isDropped,
     isArchived,
     isPending,
+    isDeadline,
+    normalizeLeadDays,
+    startByDate,
+    deadlineCountdown,
+    deadlineAlerts,
     dayItems,
     dayDots,
     weekAhead,
