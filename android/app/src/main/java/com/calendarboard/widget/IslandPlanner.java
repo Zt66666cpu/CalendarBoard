@@ -280,6 +280,12 @@ final class IslandPlanner {
                 durationMinutes);
     }
 
+    static int ringBucket(int elapsed, int duration) {
+        if (duration <= 0) return 0;
+        int e = Math.max(0, Math.min(duration, elapsed));
+        return e * 20 / duration;
+    }
+
     private static long toMillis(LocalDateTime value, ZoneId zone) {
         return value.atZone(zone).toInstant().toEpochMilli();
     }

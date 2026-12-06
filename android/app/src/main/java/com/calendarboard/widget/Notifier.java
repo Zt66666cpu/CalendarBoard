@@ -6,11 +6,17 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.os.Build;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.graphics.drawable.IconCompat;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -280,6 +286,7 @@ final class Notifier {
             int duration = Math.max(1, plan.durationMinutes);
             int elapsed = Math.max(0, Math.min(duration, plan.elapsedMinutes));
             int percent = Math.max(0, Math.min(100, elapsed * 100 / duration));
+            note.setSmallIcon(ringIcon(context, IslandPlanner.ringBucket(elapsed, duration)));
             if (promoted) {
                 NotificationCompat.ProgressStyle style = new NotificationCompat.ProgressStyle()
                         .setStyledByProgress(true);
@@ -327,6 +334,34 @@ final class Notifier {
         }
 
         deliver(context, notificationId, note);
+    }
+
+    private static int cachedRingBucket = -1;
+    private static IconCompat cachedRingIcon;
+
+    private static IconCompat ringIcon(Context context, int bucket) {
+        if (bucket == cachedRingBucket && cachedRingIcon != null) return cachedRingIcon;
+        float d = context.getResources().getDisplayMetrics().density;
+        int size = Math.round(24 * d);
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        float stroke = 2.5f * d;
+        float inset = stroke / 2f + d;
+        RectF oval = new RectF(inset, inset, size - inset, size - inset);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(stroke);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(Color.argb(89, 255, 255, 255));
+        canvas.drawOval(oval, p);
+        p.setColor(Color.WHITE);
+        canvas.drawArc(oval, -90f, 360f * bucket / 20f, false, p);
+        Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        dot.setColor(Color.WHITE);
+        canvas.drawCircle(size / 2f, size / 2f, 2f * d, dot);
+        cachedRingBucket = bucket;
+        cachedRingIcon = IconCompat.createWithBitmap(bmp);
+        return cachedRingIcon;
     }
 
     private static String formatEpochTime(long epochMs) {

@@ -204,4 +204,14 @@ public class IslandPlannerTest {
                 Collections.singletonList(dl), TODAY.atTime(10, 0), ZONE);
         assertEquals(IslandPlanner.Kind.NONE, p.kind);
     }
+
+    @Test
+    public void testRingBucketBoundaries() {
+        assertEquals(0, IslandPlanner.ringBucket(0, 100));
+        assertEquals(20, IslandPlanner.ringBucket(100, 100));
+        assertEquals(10, IslandPlanner.ringBucket(50, 100));
+        assertEquals(0, IslandPlanner.ringBucket(5, 0));
+        assertEquals(20, IslandPlanner.ringBucket(150, 100));
+        assertEquals(0, IslandPlanner.ringBucket(-3, 100));
+    }
 }
