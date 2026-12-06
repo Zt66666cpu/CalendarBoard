@@ -736,9 +736,9 @@ final class Notifier {
                 .setContentText(aheadBody);
 
         if ("待办".equals(item.optString("type", "")) && !readOnly && !rowId.isEmpty()) {
-            String key = IslandPlanner.dismissKey(item, LocalDate.now());
+            String dismissKey = IslandPlanner.dismissKey(item, LocalDate.now());
             addTodoQuickActions(note, context, item, rowId, notificationId, notificationId,
-                    aheadTitle, aheadBody, CHANNEL_AHEAD, key);
+                    aheadTitle, aheadBody, CHANNEL_AHEAD, dismissKey);
         }
 
         deliver(context, notificationId, note);
