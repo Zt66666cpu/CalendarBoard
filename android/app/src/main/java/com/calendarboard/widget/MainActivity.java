@@ -984,14 +984,23 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         boolean todaySelected = iso.equals(today);
         int now = nowMinutes();
         Items.DayItemsResult day = Items.dayItems(snapshot.items, iso, today);
+        List<Items.DeadlineEntry> deadlines = todaySelected
+                ? Items.deadlineCountdown(snapshot.items, today) : java.util.Collections.emptyList();
         Items.NowNext nowNext = todaySelected
                 ? Items.nowNext(snapshot.items, today, now) : null;
-        boolean any = !day.courses.isEmpty() || !day.todos.isEmpty()
+        boolean any = !deadlines.isEmpty() || !day.courses.isEmpty() || !day.todos.isEmpty()
                 || !day.schedules.isEmpty() || !day.pending.isEmpty();
 
         if (todaySelected && !any) {
             rows.add(AgendaRow.empty(iso, "今天没有安排", "点上方「添加」记录课程、待办或日程"));
             return rows;
+        }
+
+        if (!deadlines.isEmpty()) {
+            rows.add(AgendaRow.section("deadline", "即将截止 · " + deadlines.size(), "", ""));
+            for (Items.DeadlineEntry entry : deadlines) {
+                rows.add(AgendaRow.deadline(entry));
+            }
         }
 
         if (!day.courses.isEmpty() || todaySelected) {
@@ -1260,6 +1269,17 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         actions.addView(postpone);
         actions.addView(drop);
 
+        TextView duePill = new TextView(this);
+        duePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        duePill.setTypeface(Typeface.DEFAULT_BOLD);
+        duePill.setTextColor(0xFF111827);
+        duePill.setPadding(dp(8), dp(3), dp(8), dp(3));
+        duePill.setVisibility(View.GONE);
+        LinearLayout.LayoutParams dueLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dueLp.leftMargin = dp(6);
+        root.addView(duePill, dueLp);
+
         ImageView chevron = new ImageView(this);
         chevron.setImageResource(R.drawable.ic_chevron_right);
         chevron.setImageTintList(ColorStateList.valueOf(KnitTheme.INK_MUTED));
@@ -1282,6 +1302,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         holder.complete = complete;
         holder.postpone = postpone;
         holder.drop = drop;
+        holder.duePill = duePill;
         holder.chevron = chevron;
         return holder;
     }
@@ -1307,6 +1328,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         int color;
         if ("课程".equals(row.group)) color = KnitTheme.YARN_COURSE;
         else if ("日程".equals(row.group)) color = KnitTheme.YARN_SCHEDULE;
+        else if ("截止".equals(row.group)) color = 0xFFFF6B6B;
         else color = KnitTheme.YARN_TODO;
         holder.dot.setBackground(KnitTheme.circle(this, color, Color.TRANSPARENT, 0));
         holder.title.setText(row.title);
@@ -1338,6 +1360,45 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         holder.root.setBackground(KnitTheme.roundedRect(this, tint,
                 row.current ? yarn : Color.TRANSPARENT, row.current ? 1.5f : 0, 16));
         holder.root.setOnClickListener(v -> openQuickAdd(itemDate(item), item));
+
+        if (row.deadline != null) {
+            int pillColor = "today".equals(row.deadline.level) ? 0xFFFF6B6B
+                    : ("urgent".equals(row.deadline.level) ? 0xFFFFA94D : 0xFF8FB3D9);
+            holder.check.setVisibility(View.GONE);
+            holder.accent.setVisibility(View.VISIBLE);
+            holder.accent.setBackground(KnitTheme.roundedRect(this, pillColor, Color.TRANSPARENT, 0, 999));
+            holder.typeIcon.setVisibility(View.GONE);
+            holder.title.setText(item.optString("title", "未命名"));
+            holder.title.setTextColor(KnitTheme.INK_PRIMARY);
+            holder.title.setPaintFlags(holder.title.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+            holder.meta.setVisibility(View.GONE);
+            holder.progress.setVisibility(View.GONE);
+            holder.progressLabel.setVisibility(View.GONE);
+            holder.actions.setVisibility(View.GONE);
+            holder.chevron.setVisibility(View.GONE);
+
+            Integer startMin = Items.itemStart(item);
+            String timeText = startMin == null ? "" : Items.formatMinutes(startMin);
+            StringBuilder dlText = new StringBuilder();
+            if (row.deadline.daysLeft == 0) {
+                dlText.append(timeText.isEmpty() ? "今天截止" : "今天截止 " + timeText);
+            } else {
+                dlText.append("还剩 ").append(row.deadline.daysLeft).append(" 天");
+            }
+            if (row.deadline.startBy != null) {
+                try {
+                    LocalDate sb = LocalDate.parse(row.deadline.startBy);
+                    dlText.append(" · 建议 ").append(sb.getMonthValue())
+                            .append("月").append(sb.getDayOfMonth()).append("日 开始");
+                } catch (RuntimeException ignored) { }
+            }
+            holder.duePill.setText(dlText.toString());
+            holder.duePill.setBackground(KnitTheme.roundedRect(this, pillColor, Color.TRANSPARENT, 0, 999));
+            holder.duePill.setVisibility(View.VISIBLE);
+            return;
+        }
+        holder.duePill.setVisibility(View.GONE);
+        holder.meta.setVisibility(View.VISIBLE);
 
         boolean showCheck = isTodo && !row.pendingRow;
         holder.check.setVisibility(showCheck ? View.VISIBLE : View.GONE);
@@ -1449,6 +1510,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         TextView complete;
         TextView postpone;
         TextView drop;
+        TextView duePill;
         ImageView chevron;
 
         ItemHolder(LinearLayout root) {
@@ -1479,12 +1541,14 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         final int remaining;
         final int nextIn;
         final int archivedCount;
+        final Items.DeadlineEntry deadline;
         final String signature;
 
         private AgendaRow(int type, String key, String group, String title, String subtitle,
                           String action, String keyDate, JSONObject item, boolean current,
                           boolean next, boolean finished, boolean pendingRow, int progress,
-                          int remaining, int nextIn, int archivedCount, String signature) {
+                          int remaining, int nextIn, int archivedCount,
+                          Items.DeadlineEntry deadline, String signature) {
             this.type = type;
             this.key = key;
             this.group = group;
@@ -1501,6 +1565,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
             this.remaining = remaining;
             this.nextIn = nextIn;
             this.archivedCount = archivedCount;
+            this.deadline = deadline;
             this.signature = signature;
         }
 
@@ -1509,10 +1574,11 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
             if (groupKey.startsWith("week:")) group = "week";
             else if (groupKey.equals("course")) group = "课程";
             else if (groupKey.equals("schedule")) group = "日程";
+            else if (groupKey.equals("deadline")) group = "截止";
             else if (groupKey.equals("pending")) group = "待处理";
             else group = "待办";
             return new AgendaRow(TYPE_SECTION, "section:" + groupKey, group, title, subtitle,
-                    action, "", null, false, false, false, false, 0, 0, 0, 0,
+                    action, "", null, false, false, false, false, 0, 0, 0, 0, null,
                     "section|" + title + "|" + subtitle + "|" + action);
         }
 
@@ -1524,18 +1590,27 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
                     + next + "|" + finished + "|" + progress + "|" + remaining + "|" + nextIn;
             return new AgendaRow(TYPE_ITEM, "item:" + id, item.optString("type", "待办"),
                     "", "", "", item.optString("date", ""), item, current, next, finished,
-                    pendingRow, progress, remaining, nextIn, 0, signature);
+                    pendingRow, progress, remaining, nextIn, 0, null, signature);
+        }
+
+        static AgendaRow deadline(Items.DeadlineEntry entry) {
+            String id = rowIdOf(entry.item);
+            String signature = "deadline|" + entry.item.toString() + "|" + entry.daysLeft
+                    + "|" + entry.startBy + "|" + entry.level;
+            return new AgendaRow(TYPE_ITEM, "deadline:" + id, "截止",
+                    "", "", "", entry.item.optString("date", ""), entry.item, false, false, false,
+                    false, 0, 0, 0, 0, entry, signature);
         }
 
         static AgendaRow empty(String iso, String title, String subtitle) {
             return new AgendaRow(TYPE_EMPTY, "empty:" + iso, "", title, subtitle, "",
-                    iso, null, false, false, false, false, 0, 0, 0, 0,
+                    iso, null, false, false, false, false, 0, 0, 0, 0, null,
                     "empty|" + title + "|" + subtitle);
         }
 
         static AgendaRow archived(String iso, int count) {
             return new AgendaRow(TYPE_ARCHIVED, "archived:" + iso, "", "", "", "",
-                    iso, null, false, false, false, false, 0, 0, 0, count,
+                    iso, null, false, false, false, false, 0, 0, 0, count, null,
                     "archived|" + iso + "|" + count);
         }
     }

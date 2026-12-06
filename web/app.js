@@ -356,6 +356,29 @@ function renderDay() {
   $('dayTitle').textContent = `${date.getMonth() + 1}月${date.getDate()}日 · ${weekdays[date.getDay()]}${weekSuffix}`;
   const container = $('dayItems');
   container.replaceChildren();
+  const deadlines = state.selected === state.todayIso
+    ? CBCore.deadlineCountdown(state.items, state.todayIso)
+    : [];
+  if (deadlines.length) {
+    const dlGroup = make('section', 'group');
+    const dlHeader = make('div', 'group-header');
+    dlHeader.append(make('h3', '', '即将截止'));
+    dlGroup.append(dlHeader);
+    for (const entry of deadlines) {
+      const row = make('div', 'item');
+      const main = make('div', 'item-main');
+      main.append(make('div', 'item-title', entry.item.title));
+      const startMin = CBCore.itemStart(entry.item);
+      const timeText = startMin !== null ? CBCore.formatMinutes(startMin) : '';
+      let label = entry.daysLeft === 0
+        ? (timeText ? `今天截止 ${timeText}` : '今天截止')
+        : `还剩 ${entry.daysLeft} 天`;
+      if (entry.startBy) label += ` · 建议 ${formatMonthDay(entry.startBy)} 开始`;
+      row.append(main, make('span', `due-pill due-${entry.level}`, label));
+      dlGroup.append(row);
+    }
+    container.append(dlGroup);
+  }
   const dayData = CBCore.dayItems(state.items, state.selected, state.todayIso, state.recentDoneIds);
   const actionsDisabled = state.offline || state.readOnly;
   const groups = [];

@@ -677,6 +677,63 @@ function renderDayList() {
   const dayData = CBCore.dayItems(state.items, state.selected, state.todayIso, state.recentDoneIds);
   const isToday = state.selected === state.todayIso;
 
+  const dayView = $('dayView');
+  let deadlineGroup = $('groupDeadline');
+  const deadlines = isToday ? CBCore.deadlineCountdown(state.items, state.todayIso) : [];
+  if (deadlines.length) {
+    if (!deadlineGroup && dayView) {
+      deadlineGroup = document.createElement('section');
+      deadlineGroup.id = 'groupDeadline';
+      deadlineGroup.className = 'cat-group';
+      const head = document.createElement('div');
+      head.className = 'cat-header';
+      const title = document.createElement('div');
+      title.className = 'cat-title';
+      const dot = document.createElement('span');
+      dot.className = 'cat-dot todo';
+      const count = document.createElement('span');
+      count.id = 'countDeadline';
+      count.className = 'cat-count';
+      title.append(dot, '即将截止', count);
+      head.append(title);
+      const list = document.createElement('div');
+      list.id = 'listDeadline';
+      list.className = 'cat-list';
+      deadlineGroup.append(head, list);
+      const courseEl = $('listCourse')?.closest('.cat-group');
+      if (courseEl) dayView.insertBefore(deadlineGroup, courseEl);
+      else dayView.append(deadlineGroup);
+    }
+    if (deadlineGroup) {
+      deadlineGroup.classList.remove('hidden');
+      const countEl = $('countDeadline');
+      if (countEl) countEl.textContent = String(deadlines.length);
+      const listEl = $('listDeadline');
+      if (listEl) {
+        listEl.replaceChildren();
+        for (const entry of deadlines) {
+          const card = document.createElement('div');
+          card.className = 'entry-card';
+          card.append(createEntryMain(entry.item, ''));
+          const startMin = CBCore.itemStart(entry.item);
+          const timeText = startMin !== null ? CBCore.formatMinutes(startMin) : '';
+          let label = entry.daysLeft === 0
+            ? (timeText ? `今天截止 ${timeText}` : '今天截止')
+            : `还剩 ${entry.daysLeft} 天`;
+          if (entry.startBy) label += ` · 建议 ${formatMonthDay(entry.startBy)} 开始`;
+          const pill = document.createElement('span');
+          pill.className = `due-pill due-${entry.level}`;
+          pill.textContent = label;
+          card.append(pill);
+          card.addEventListener('click', () => openEntryModal(entry.item));
+          listEl.append(card);
+        }
+      }
+    }
+  } else if (deadlineGroup) {
+    deadlineGroup.classList.add('hidden');
+  }
+
   // 课程：过去日期保留并置灰，卡片上不再提供删除入口。
   const courseList = $('listCourse');
   const courseGroup = courseList.closest('.cat-group');

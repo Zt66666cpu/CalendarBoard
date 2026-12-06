@@ -55,6 +55,7 @@ final class Notifier {
     private static final int ID_TODO = 2001;
     private static final int ID_REVIEW = 3001;
     private static final int ID_ISLAND = 4001;
+    private static final int ID_DEADLINE_ALERT = 4101;
     private static final int ID_SUMMARY = 5001;
     private static final int ID_TEST_MORNING = 9001;
     private static final int ID_TEST_TODO = 9002;
@@ -418,12 +419,14 @@ final class Notifier {
 
         List<JSONObject> allItems = allItems(value);
         Items.DayItemsResult day = Items.dayItems(allItems, today, today);
+        List<Items.DeadlineEntry> countdown = Items.deadlineCountdown(allItems, today);
         int courseCount = day.courses.size();
         int scheduleCount = day.schedules.size();
         int todoCount = day.todos.size();
         int pendingCount = day.pending.size();
 
-        if (courseCount == 0 && scheduleCount == 0 && todoCount == 0 && pendingCount == 0) {
+        if (courseCount == 0 && scheduleCount == 0 && todoCount == 0 && pendingCount == 0
+                && countdown.isEmpty()) {
             prefs.edit().putString(KEY_MORNING_SENT_DATE, today).apply();
             return;
         }
@@ -437,6 +440,10 @@ final class Notifier {
         if (todoCount > 0) {
             if (counts.length() > 0) counts.append(" · ");
             counts.append(todoCount).append(" 项待办");
+        }
+        if (!countdown.isEmpty()) {
+            if (counts.length() > 0) counts.append(" · ");
+            counts.append(countdown.size()).append(" 项即将截止");
         }
         String body = counts.toString();
         if (pendingCount > 0) {
@@ -473,6 +480,29 @@ final class Notifier {
                 .setStyle(style);
         deliver(context, ID_MORNING, note);
         prefs.edit().putString(KEY_MORNING_SENT_DATE, today).apply();
+
+        List<Items.DeadlineEntry> alerts = Items.deadlineAlerts(allItems, today);
+        if (!alerts.isEmpty()) {
+            StringBuilder alertBody = new StringBuilder();
+            for (Items.DeadlineEntry entry : alerts) {
+                if (alertBody.length() > 0) alertBody.append('\n');
+                String prefix;
+                if ("start".equals(entry.reason)) prefix = "[该开始了]";
+                else if (entry.daysLeft == 0) prefix = "[今天截止]";
+                else if (entry.daysLeft == 1) prefix = "[明天截止]";
+                else prefix = "[3天后截止]";
+                alertBody.append(prefix).append(' ')
+                        .append(entry.item.optString("title", "未命名"));
+            }
+            String alertText = alertBody.toString();
+            NotificationCompat.Builder alertNote = builder(context, CHANNEL_TODO)
+                    .setContentTitle("截止提醒")
+                    .setContentText(alertText)
+                    .setStyle(new NotificationCompat.BigTextStyle()
+                            .setBigContentTitle("截止提醒")
+                            .bigText(alertText));
+            deliver(context, ID_DEADLINE_ALERT, alertNote);
+        }
     }
 
     /**
