@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CalendarBoard 液态玻璃方案对比</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#fff;overflow-x:hidden}
+/* ---------- 背景 ---------- */
+#bg{position:fixed;inset:0;z-index:-1;overflow:hidden;transition:background .4s}
+#bg .blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.95;animation:drift 18s ease-in-out infinite alternate}
+#bg .b1{width:46vw;height:46vw;left:-8vw;top:-10vw;background:radial-gradient(circle at 35% 35%,#ff9a8b,#ff6a88 45%,transparent 70%)}
+#bg .b2{width:40vw;height:40vw;right:-6vw;top:5vh;background:radial-gradient(circle at 50% 50%,#7ee8fa,#4facfe 50%,transparent 72%);animation-duration:22s}
+#bg .b3{width:50vw;height:50vw;left:25vw;bottom:-22vw;background:radial-gradient(circle,#c6ffb3,#43e97b 40%,transparent 70%);animation-duration:26s}
+#bg .b4{width:30vw;height:30vw;left:38vw;top:12vh;background:radial-gradient(circle,#fddb92,#f6a14c 50%,transparent 72%);animation-duration:20s}
+#bg .stripes{position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 2px,transparent 2px 46px)}
+#bg .words{position:absolute;inset:0;display:flex;flex-wrap:wrap;gap:28px 46px;padding:40px;font-size:42px;font-weight:800;color:rgba(255,255,255,.22);line-height:1;align-content:flex-start;pointer-events:none}
+@keyframes drift{to{transform:translate(8vw,6vh) scale(1.15)}}
+body.still #bg .blob{animation:none}
+body[data-bg="vivid"] #bg{background:linear-gradient(135deg,#3a1c71,#d76d77 55%,#ffaf7b)}
+body[data-bg="current"] #bg{background:radial-gradient(circle at 85% 8%,#6d7188 0,transparent 33%),radial-gradient(circle at 10% 80%,#476275 0,transparent 38%),linear-gradient(150deg,#1b2b3c,#303544 62%,#1c2732)}
+body[data-bg="current"] #bg .blob,body[data-bg="current"] #bg .words{display:none}
+body[data-bg="light"] #bg{background:linear-gradient(160deg,#e9eef5,#f7f3ee)}
+body[data-bg="light"] #bg .blob{opacity:.55}
+body[data-bg="light"] #bg .words{color:rgba(30,40,60,.18)}
+body[data-bg="light"] .card{color:#1c2533}
+body[data-bg="light"] .bar{color:#1c2533}
+
+/* ---------- 工具条 ---------- */
+.bar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 18px;font-size:13px}
+.bar h1{font-size:16px;margin:0 12px 0 0}
+.bar button{font:inherit;color:inherit;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:6px 12px;cursor:pointer}
+.bar button.on{background:rgba(255,255,255,.85);color:#222}
+
+/* ---------- 网格 ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:26px;padding:10px 22px 40px}
+.slot{display:flex;flex-direction:column;gap:10px}
+.label{font-size:13px;line-height:1.45;padding:0 4px;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.label b{font-size:15px;display:block}
+body[data-bg="light"] .label{text-shadow:none;color:#1c2533}
+
+/* ---------- 卡片内容（所有方案共用） ---------- */
+.card{position:relative;border-radius:26px;padding:18px;min-height:330px;isolation:isolate;overflow:hidden}
+.card h3{margin:0;font-size:22px;letter-spacing:.5px}
+.card .sub{opacity:.75;font-size:12px;margin:2px 0 14px}
+.row{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:15px;margin-bottom:8px;font-size:14px;position:relative}
+.row i{width:4px;align-self:stretch;border-radius:4px;flex:none}
+.row .t{flex:1}.row small{display:block;opacity:.7;font-size:11.5px;margin-top:2px}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,120,120,.85);color:#fff;white-space:nowrap}
+.prog{height:5px;border-radius:5px;background:rgba(255,255,255,.2);margin-top:6px;overflow:hidden}.prog>span{display:block;height:100%;width:62%;background:currentColor;opacity:.85;border-radius:5px}
+
+/* ===== A 液态透镜（Apple Liquid Glass 风格：边缘折射 + 高光） ===== */
+.A{background:rgba(255,255,255,.04);
+   -webkit-backdrop-filter:blur(2px) saturate(1.8) brightness(1.06);
+   backdrop-filter:url(#lens) blur(1.5px) saturate(1.8) brightness(1.06);
+   box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.75),inset -1px -1px 0 rgba(255,255,255,.25),
+              inset 0 0 22px rgba(255,255,255,.18),0 12px 34px rgba(0,0,0,.22)}
+.A::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+   background:radial-gradient(120% 60% at 15% 0%,rgba(255,255,255,.35),transparent 45%),
+              radial-gradient(80% 40% at 100% 100%,rgba(255,255,255,.14),transparent 60%)}
+.A .row{background:rgba(255,255,255,.07);box-shadow:inset 1px 1px 0 rgba(255,255,255,.45),inset -1px -1px 0 rgba(255,255,255,.1)}
+
+/* ===== B 磨砂雾面（柔和高斯模糊，最像系统通知中心） ===== */
+.B{background:rgba(255,255,255,.16);
+   -webkit-backdrop-filter:blur(30px) saturate(1.7);backdrop-filter:blur(30px) saturate(1.7);
+   border:1px solid rgba(255,255,255,.32);box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.B .row{background:rgba(255,255,255,.14)}
+
+/* ===== C 清透冰晶（几乎不模糊，背景清晰可见，靠亮边勾轮廓） ===== */
+.C{background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.02));
+   -webkit-backdrop-filter:blur(3px) saturate(1.25) brightness(1.1);backdrop-filter:blur(3px) saturate(1.25) brightness(1.1);
+   box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55),inset 0 14px 28px -14px rgba(255,255,255,.5),0 8px 26px rgba(0,0,0,.15)}
+.C .row{background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.C h3,.C .row{text-shadow:0 1px 4px rgba(0,0,0,.45)}
+
+/* ===== D 烟熏深玻璃（深色半透，文字最稳，夜间友好） ===== */
+.D{background:rgba(14,18,28,.38);
+   -webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);
+   border:1px solid rgba(255,255,255,.12);
+   box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 16px 44px rgba(0,0,0,.35)}
+.D .row{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07)}
+body[data-bg="light"] .D{color:#fff}
+
+/* ===== E 凝胶水滴（厚玻璃/果冻感，有体积和内阴影） ===== */
+.E{border-radius:34px;background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 55%,rgba(255,255,255,.12));
+   -webkit-backdrop-filter:blur(12px) saturate(1.6);backdrop-filter:blur(12px) saturate(1.6);
+   box-shadow:inset 0 2px 1px rgba(255,255,255,.7),inset 0 -6px 18px rgba(0,0,0,.18),inset 0 18px 30px -10px rgba(255,255,255,.35),
+              inset 0 0 0 1px rgba(255,255,255,.25),0 22px 40px -10px rgba(0,0,0,.35)}
+.E::after{content:"";position:absolute;left:10%;right:40%;top:8px;height:28px;border-radius:999px;pointer-events:none;
+   background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0))}
+.E .row{border-radius:18px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 8px rgba(0,0,0,.1)}
+
+.note{margin:0 22px 40px;padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.35);font-size:13px;line-height:1.6;max-width:900px}
+body[data-bg="light"] .note{background:rgba(255,255,255,.7);color:#1c2533}
+</style>
+</head>
+<body data-bg="vivid">
+<svg width="0" height="0" style="position:absolute">
+  <filter id="lens" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.006 0.009" numOctaves="2" seed="7" result="n"/>
+    <feGaussianBlur in="n" stdDeviation="3" result="nb"/>
+    <feDisplacementMap in="SourceGraphic" in2="nb" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div id="bg">
+  <div class="stripes"></div>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+  <div class="words"><span>MON</span><span>高数</span><span>09:40</span><span>DEADLINE</span><span>论文</span><span>组会</span><span>TUE</span><span>英语</span><span>14:00</span><span>WED</span><span>实验</span><span>线代</span><span>FRI</span><span>12月</span><span>考试</span><span>SAT</span><span>复习</span><span>周报</span></div>
+</div>
+
+<div class="bar">
+  <h1>液态玻璃 · 5 个方案</h1>
+  <span>背后放什么：</span>
+  <button data-bg="vivid" class="on">彩色壁纸</button>
+  <button data-bg="current">现在的深色背景</button>
+  <button data-bg="light">浅色桌面</button>
+  <button id="still">暂停流动</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="note">
+看的时候建议切换「彩色壁纸」和「现在的深色背景」各看一遍：玻璃效果好不好，七成取决于背后有没有色彩和图形可以被折射/模糊。<br>
+方案 A 的边缘扭曲依赖 SVG 滤镜，只在 Chrome 内核里能看到；Safari / Mac App 内嵌网页里会自动退化成轻模糊 + 高光，Mac 端真正的液态玻璃要用系统原生玻璃材质来做。
+</div>
+
+<template id="tpl">
+  <h3>12月6日 周六</h3>
+  <div class="sub">第 14 周 · 3 项安排</div>
+  <div class="row"><i style="background:#93d5fa"></i><div class="t">高等数学<small>08:00–09:40 · 教三 204</small><div class="prog" style="color:#93d5fa"><span></span></div></div></div>
+  <div class="row"><i style="background:#ff8a8a"></i><div class="t">论文初稿<small>截止 12月9日 周二</small></div><span class="pill">还剩 3 天</span></div>
+  <div class="row"><i style="background:#f9a9b9"></i><div class="t">组会<small>14:00 · 线上</small></div></div>
+  <div class="row"><i style="background:#f6d99a"></i><div class="t">取快递<small>今天</small></div></div>
+</template>
+
+<script>
+const variants=[
+  ["A","A 液态透镜","最接近苹果 iOS 26 / macOS 26 的 Liquid Glass：几乎全透明，边缘有折射扭曲和亮边高光，像一块真实的弧形玻璃。"],
+  ["B","B 磨砂雾面","大半径模糊 + 提饱和，背景化成柔和色块。最稳、最好读，类似控制中心 / 通知中心。"],
+  ["C","C 清透冰晶","几乎不模糊，背后的字和图形清晰可见，只靠一圈亮边和顶部反光勾出玻璃轮廓。最「透明」，但对背景要求高。"],
+  ["D","D 烟熏深玻璃","深色半透明 + 模糊，像墨镜片。文字对比最强，晚上不刺眼，和你现在的深色风格最接近。"],
+  ["E","E 凝胶水滴","厚玻璃 / 果冻质感：上亮下暗的内阴影和一道高光，让卡片有体积、像一滴水。"],
+];
+const grid=document.getElementById('grid'),tpl=document.getElementById('tpl');
+for(const [cls,name,desc] of variants){
+  const s=document.createElement('div');s.className='slot';
+  s.innerHTML=`<div class="label"><b>${name}</b>${desc}</div>`;
+  const c=document.createElement('div');c.className='card '+cls;c.appendChild(tpl.content.cloneNode(true));
+  s.prepend(c);grid.appendChild(s);
+}
+document.querySelectorAll('.bar button[data-bg]').forEach(b=>b.onclick=()=>{
+  document.body.dataset.bg=b.dataset.bg;
+  document.querySelectorAll('.bar button[data-bg]').forEach(x=>x.classList.toggle('on',x===b));
+});
+document.getElementById('still').onclick=e=>{document.body.classList.toggle('still');e.target.classList.toggle('on')};
+</script>
+</body>
+</html>
