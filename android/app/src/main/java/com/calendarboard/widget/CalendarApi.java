@@ -283,7 +283,14 @@ final class CalendarApi {
         if (item.has("room")) item.put("room", place);
         if (item.has("display")) item.put("display", title);
         if ("待办".equals(type) && original == null) item.put("done", false);
+        savePayload(context, id, item);
+    }
 
+    static synchronized void savePayload(Context context, String id, JSONObject payload) throws Exception {
+        if (SessionStore.session(context) == null) throw new IllegalStateException("请先登录。");
+        JSONObject item = new JSONObject(payload.toString());
+        item.remove("_row_id");
+        item.remove("id");
         if (id == null || id.isEmpty()) {
             String token = accessToken(context, false);
             String newId = newRowId();

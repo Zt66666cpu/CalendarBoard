@@ -633,12 +633,26 @@ function render() {
 function syncEndTimeState() {
   const start = $('entryStart').value;
   const end = $('entryEnd');
-  if (!start) {
+  if (!start || ($('entryType').value === '待办' && $('entryDue').checked)) {
     end.value = '';
     end.disabled = true;
   } else {
     end.disabled = false;
   }
+}
+function syncDueState() {
+  const isTodo = $('entryType').value === '待办';
+  $('dueFields').hidden = !isTodo;
+  if (!isTodo) $('entryDue').checked = false;
+  const isDue = isTodo && $('entryDue').checked;
+  $('dueExtra').hidden = !isDue;
+  const endLabel = $('entryEnd').closest('label');
+  if (endLabel) endLabel.hidden = isDue;
+  const startLabel = $('entryStart').closest('label');
+  if (startLabel && startLabel.firstChild) {
+    startLabel.firstChild.textContent = isDue ? '截止时刻（可空）' : '开始时间';
+  }
+  syncEndTimeState();
 }
 function openEntry(item = null) {
   if (state.readOnly) { showStatus('请升级应用', true); return; }
@@ -651,7 +665,11 @@ function openEntry(item = null) {
   $('entryStart').value = CBCore.formatMinutes(CBCore.itemStart(item));
   $('entryEnd').value = CBCore.formatMinutes(CBCore.itemEnd(item));
   $('entryPlace').value = itemPlace(item || {});
-  syncEndTimeState();
+  $('entryDue').checked = CBCore.isDeadline(item);
+  const lead = Number(item?.leadDays);
+  $('entryLead').value = [1, 3, 7, 14].includes(lead) ? String(lead) : '7';
+  $('entryEffort').value = item?.effortHours != null && item.effortHours !== '' ? String(item.effortHours) : '';
+  syncDueState();
   $('entryDialog').showModal();
 }
 async function saveEntry(event) {
@@ -659,7 +677,8 @@ async function saveEntry(event) {
   if (state.readOnly) { showStatus('请升级应用', true); return; }
   const start = $('entryStart').value;
   const end = $('entryEnd').value;
-  if ((!start && end) || (start && end && CBCore.parseMinutes(end) <= CBCore.parseMinutes(start))) {
+  const isDue = $('entryType').value === '待办' && $('entryDue').checked;
+  if (!isDue && ((!start && end) || (start && end && CBCore.parseMinutes(end) <= CBCore.parseMinutes(start)))) {
     showStatus('结束时间需要晚于开始时间。', true);
     return;
   }
@@ -675,6 +694,19 @@ async function saveEntry(event) {
     place: $('entryPlace').value.trim(),
     done: state.editing?.done || false,
   };
+  if (isDue) {
+    payload.due = true;
+    payload.leadDays = Number($('entryLead').value);
+    const effortRaw = $('entryEffort').value.trim();
+    if (effortRaw !== '') payload.effortHours = Number(effortRaw);
+    else delete payload.effortHours;
+    delete payload.endTime;
+    payload.time = CBCore.buildTime(start, '');
+  } else {
+    delete payload.due;
+    delete payload.leadDays;
+    delete payload.effortHours;
+  }
   delete payload.id;
   if (state.editing && 'room' in state.editing) payload.room = payload.place;
   if (state.editing && 'display' in state.editing) payload.display = payload.title;
@@ -781,6 +813,8 @@ $('archiveButton').addEventListener('click', () => {
 $('cancelEntry').addEventListener('click', () => $('entryDialog').close());
 $('entryForm').addEventListener('submit', saveEntry);
 $('entryStart').addEventListener('input', syncEndTimeState);
+$('entryType').addEventListener('change', syncDueState);
+$('entryDue').addEventListener('change', syncDueState);
 
 if (new URLSearchParams(location.search).has('demo')) {
   const today = localDate(new Date());

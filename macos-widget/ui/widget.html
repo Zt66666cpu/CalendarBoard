@@ -162,6 +162,24 @@
           <button class="chip-btn" type="button" data-time-preset="60">1 小时</button>
           <button class="chip-btn" type="button" data-time-preset="120">2 小时</button>
         </div>
+        <div id="qaDueFields" hidden>
+          <label class="check-row"><input id="qaEntryDue" type="checkbox"> 设为截止日期</label>
+          <div id="qaDueExtra" class="form-row-2" hidden>
+            <label>
+              提前提醒
+              <select id="qaEntryLead">
+                <option value="1">1 天</option>
+                <option value="3">3 天</option>
+                <option value="7" selected>7 天</option>
+                <option value="14">14 天</option>
+              </select>
+            </label>
+            <label>
+              预计耗时（小时）
+              <input id="qaEntryEffort" type="number" min="0.5" max="200" step="0.5" placeholder="可空">
+            </label>
+          </div>
+        </div>
         <label>
           场地 / 教室
           <input id="entryPlace" type="text" maxlength="200" placeholder="可留空，如 品学楼B308">

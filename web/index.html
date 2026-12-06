@@ -67,6 +67,13 @@
       <label>日期<input id="entryDate" type="date" required></label>
       <label>内容<textarea id="entryTitle" rows="3" maxlength="1000" required></textarea></label>
       <div class="time-row"><label>开始时间<input id="entryStart" type="time"></label><label>结束时间<input id="entryEnd" type="time"></label></div>
+      <div id="dueFields" hidden>
+        <label class="check-row"><input id="entryDue" type="checkbox"> 设为截止日期</label>
+        <div id="dueExtra" class="time-row" hidden>
+          <label>提前提醒<select id="entryLead"><option value="1">1 天</option><option value="3">3 天</option><option value="7" selected>7 天</option><option value="14">14 天</option></select></label>
+          <label>预计耗时（小时）<input id="entryEffort" type="number" min="0.5" max="200" step="0.5" placeholder="可空"></label>
+        </div>
+      </div>
       <label>场地<input id="entryPlace" type="text" maxlength="200" placeholder="可留空"></label>
       <div class="button-row"><button id="cancelEntry" type="button">取消</button><button class="primary" type="submit">保存</button></div>
     </form>

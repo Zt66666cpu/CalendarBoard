@@ -7,6 +7,7 @@ import android.app.TimePickerDialog;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -37,11 +38,21 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
     private static final String ARG_TYPE = "type";
     private static final String ARG_ITEM = "item_json";
     private static final String[] TYPES = {"日程", "待办", "课程"};
+    private static final int[] LEAD_OPTIONS = {1, 3, 7, 14};
 
     private String selectedType = "日程";
     private LocalDate selectedDate = LocalDate.now();
     private JSONObject editingItem = null;
     private TextView[] typeChips;
+    private boolean dueSelected = false;
+    private int selectedLeadDays = 7;
+    private LinearLayout dueSection;
+    private TextView dueToggleChip;
+    private LinearLayout dueExtraBox;
+    private TextView[] leadChips;
+    private EditText effortInput;
+    private TextView startCaption;
+    private LinearLayout endBox;
     private String startTimeStr = "";
     private String endTimeStr = "";
     private TextView startPill;
@@ -88,6 +99,7 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
 
         buildHeader(context, card);
         buildTypePicker(context, card);
+        buildDueControls(context, card);
         buildDatePicker(context, card);
         buildTimePickers(context, card);
         buildInputs(context, card);
@@ -103,6 +115,7 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
         buildActions(context, card);
 
         updateTypeChips();
+        updateDueControls();
         refreshTimePills();
         refreshDateLabel();
         return scroll;
@@ -175,7 +188,9 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
             chip.setPadding(dp(10), dp(9), dp(10), dp(9));
             chip.setOnClickListener(v -> {
                 selectedType = type;
+                if (!"待办".equals(selectedType)) dueSelected = false;
                 updateTypeChips();
+                updateDueControls();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
@@ -184,6 +199,71 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
             typeChips[i] = chip;
         }
         card.addView(row, rowLp);
+    }
+
+    private void buildDueControls(Context context, LinearLayout card) {
+        dueSection = new LinearLayout(context);
+        dueSection.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams sectionLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sectionLp.topMargin = dp(10);
+
+        dueToggleChip = new TextView(context);
+        dueToggleChip.setText("截止");
+        dueToggleChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        dueToggleChip.setTypeface(Typeface.DEFAULT_BOLD);
+        dueToggleChip.setGravity(Gravity.CENTER);
+        dueToggleChip.setPadding(dp(14), dp(8), dp(14), dp(8));
+        dueToggleChip.setOnClickListener(v -> {
+            dueSelected = !dueSelected;
+            updateDueControls();
+        });
+        dueSection.addView(dueToggleChip, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        dueExtraBox = new LinearLayout(context);
+        dueExtraBox.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams extraLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        extraLp.topMargin = dp(10);
+
+        TextView leadLabel = new TextView(context);
+        leadLabel.setText("提前提醒");
+        leadLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        leadLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        leadLabel.setTextColor(KnitTheme.INK_MUTED);
+        leadLabel.setPadding(dp(4), 0, dp(4), dp(4));
+        dueExtraBox.addView(leadLabel);
+
+        LinearLayout leadRow = new LinearLayout(context);
+        leadRow.setOrientation(LinearLayout.HORIZONTAL);
+        leadChips = new TextView[LEAD_OPTIONS.length];
+        for (int i = 0; i < LEAD_OPTIONS.length; i++) {
+            final int days = LEAD_OPTIONS[i];
+            TextView chip = new TextView(context);
+            chip.setText(days + " 天");
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setTypeface(Typeface.DEFAULT_BOLD);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(8), dp(8), dp(8), dp(8));
+            chip.setOnClickListener(v -> {
+                selectedLeadDays = days;
+                updateDueControls();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            if (i > 0) lp.leftMargin = dp(6);
+            leadRow.addView(chip, lp);
+            leadChips[i] = chip;
+        }
+        dueExtraBox.addView(leadRow);
+
+        effortInput = buildInput("预计耗时（小时，可空）");
+        effortInput.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        dueExtraBox.addView(effortInput, inputLp());
+
+        dueSection.addView(dueExtraBox, extraLp);
+        card.addView(dueSection, sectionLp);
     }
 
     private void buildDatePicker(Context context, LinearLayout card) {
@@ -212,7 +292,7 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout startBox = buildTimeControl("开始时间", true);
-        LinearLayout endBox = buildTimeControl("结束时间", false);
+        endBox = buildTimeControl("结束时间", false);
         LinearLayout.LayoutParams startLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         LinearLayout.LayoutParams endLp = new LinearLayout.LayoutParams(
@@ -331,6 +411,7 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
 
         box.addView(line);
         if (isStart) {
+            startCaption = caption;
             startPill = pill;
             startClear = clear;
         } else {
@@ -354,6 +435,15 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
         placeInput.setText(editingItem.optString("place", editingItem.optString("room")));
         startTimeStr = Items.formatMinutes(Items.itemStart(editingItem));
         endTimeStr = Items.formatMinutes(Items.itemEnd(editingItem));
+        dueSelected = Items.isDeadline(editingItem);
+        int lead = editingItem.optInt("leadDays", 7);
+        selectedLeadDays = (lead == 1 || lead == 3 || lead == 7 || lead == 14) ? lead : 7;
+        Double effort = Items.normalizeEffortHours(editingItem.opt("effortHours"));
+        if (effortInput != null) {
+            if (effort == null) effortInput.setText("");
+            else if (effort % 1.0 == 0) effortInput.setText(String.valueOf(effort.intValue()));
+            else effortInput.setText(String.valueOf(effort));
+        }
     }
 
     private void saveItem() {
@@ -362,7 +452,8 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
             titleInput.setError("请填写事项名称");
             return;
         }
-        if (!endTimeStr.isEmpty()) {
+        boolean isDue = "待办".equals(selectedType) && dueSelected;
+        if (!isDue && !endTimeStr.isEmpty()) {
             Integer startMinutes = Items.parseMinutes(startTimeStr);
             Integer endMinutes = Items.parseMinutes(endTimeStr);
             if (startTimeStr.isEmpty() || startMinutes == null || endMinutes == null
@@ -389,11 +480,6 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
                 ? "local-" + UUID.randomUUID().toString().replace("-", "")
                 : rowId;
         final String apiId = rowId;
-        final String day = selectedDate.toString();
-        final String kind = selectedType;
-        final String start = startTimeStr;
-        final String end = endTimeStr;
-        final String place = placeInput.getText().toString().trim();
 
         Repo.get().applyLocal(localId, payload);
         setBusy(true, "正在保存并同步…");
@@ -402,7 +488,7 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
         final android.app.Activity host = requireActivity();
         new Thread(() -> {
             try {
-                CalendarApi.saveItem(app, apiId, original, day, kind, name, start, end, place);
+                CalendarApi.savePayload(app, apiId, payload);
                 host.runOnUiThread(() -> {
                     CalendarWidget.renderAll(app);
                     markResultOk();
@@ -423,13 +509,35 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
         JSONObject item = original == null ? new JSONObject() : new JSONObject(original.toString());
         item.remove("_row_id");
         item.remove("id");
+        boolean isDue = "待办".equals(selectedType) && dueSelected;
         item.put("type", selectedType)
                 .put("title", name)
                 .put("date", selectedDate.toString())
                 .put("startTime", startTimeStr)
                 .put("endTime", endTimeStr)
-                .put("time", Items.buildTime(startTimeStr, endTimeStr))
+                .put("time", Items.buildTime(startTimeStr, isDue ? "" : endTimeStr))
                 .put("place", placeInput.getText().toString().trim());
+        if (isDue) {
+            item.remove("endTime");
+            item.put("due", true);
+            item.put("leadDays", selectedLeadDays);
+            String effortRaw = effortInput == null ? "" : effortInput.getText().toString().trim();
+            if (!effortRaw.isEmpty()) {
+                try {
+                    double hours = Double.parseDouble(effortRaw);
+                    if (Double.isFinite(hours)) item.put("effortHours", hours);
+                    else item.remove("effortHours");
+                } catch (NumberFormatException ignored) {
+                    item.remove("effortHours");
+                }
+            } else {
+                item.remove("effortHours");
+            }
+        } else {
+            item.remove("due");
+            item.remove("leadDays");
+            item.remove("effortHours");
+        }
         if (item.has("room")) item.put("room", placeInput.getText().toString().trim());
         if (item.has("display")) item.put("display", name);
         if ("待办".equals(selectedType) && original == null) item.put("done", false);
@@ -552,6 +660,41 @@ public final class QuickAddSheet extends BottomSheetDialogFragment {
                     active ? yarn : KnitTheme.BORDER_LINEN,
                     active ? 1.5f : 1f, 999));
             typeChips[i].setTextColor(active ? yarn : KnitTheme.INK_SECONDARY);
+        }
+    }
+
+    private void updateDueControls() {
+        boolean isTodo = "待办".equals(selectedType);
+        if (!isTodo) dueSelected = false;
+        boolean isDue = isTodo && dueSelected;
+        if (dueSection != null) {
+            dueSection.setVisibility(isTodo ? View.VISIBLE : View.GONE);
+        }
+        if (dueToggleChip != null) {
+            dueToggleChip.setBackground(KnitTheme.roundedRect(requireContext(),
+                    isDue ? KnitTheme.YARN_TODO_BG : KnitTheme.SURFACE_SAND,
+                    isDue ? KnitTheme.YARN_TODO : KnitTheme.BORDER_LINEN,
+                    isDue ? 1.5f : 1f, 999));
+            dueToggleChip.setTextColor(isDue ? KnitTheme.YARN_TODO : KnitTheme.INK_SECONDARY);
+        }
+        if (dueExtraBox != null) {
+            dueExtraBox.setVisibility(isDue ? View.VISIBLE : View.GONE);
+        }
+        if (leadChips != null) {
+            for (int i = 0; i < LEAD_OPTIONS.length; i++) {
+                boolean active = LEAD_OPTIONS[i] == selectedLeadDays;
+                leadChips[i].setBackground(KnitTheme.roundedRect(requireContext(),
+                        active ? KnitTheme.YARN_TODO_BG : KnitTheme.SURFACE_SAND,
+                        active ? KnitTheme.YARN_TODO : KnitTheme.BORDER_LINEN,
+                        active ? 1.5f : 1f, 999));
+                leadChips[i].setTextColor(active ? KnitTheme.YARN_TODO : KnitTheme.INK_SECONDARY);
+            }
+        }
+        if (startCaption != null) {
+            startCaption.setText(isDue ? "截止时刻（可空）" : "开始时间");
+        }
+        if (endBox != null) {
+            endBox.setVisibility(isDue ? View.GONE : View.VISIBLE);
         }
     }
 

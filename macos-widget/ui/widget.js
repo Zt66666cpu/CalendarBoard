@@ -1410,12 +1410,29 @@ function renderAll() {
 function syncEntryEndState() {
   const start = $('entryStart').value;
   const end = $('entryEnd');
-  if (!start) {
+  if (!start || ($('entryType').value === '待办' && $('qaEntryDue').checked)) {
     end.value = '';
     end.disabled = true;
   } else {
     end.disabled = false;
   }
+}
+
+function syncQaDueState() {
+  const isTodo = $('entryType').value === '待办';
+  $('qaDueFields').hidden = !isTodo;
+  if (!isTodo) $('qaEntryDue').checked = false;
+  const isDue = isTodo && $('qaEntryDue').checked;
+  $('qaDueExtra').hidden = !isDue;
+  const endLabel = $('entryEnd').closest('label');
+  if (endLabel) endLabel.hidden = isDue;
+  const quick = $('entryTimeQuick');
+  if (quick) quick.hidden = isDue;
+  const startLabel = $('entryStart').closest('label');
+  if (startLabel && startLabel.firstChild) {
+    startLabel.firstChild.textContent = isDue ? '截止时刻（可空）' : '开始时间';
+  }
+  syncEntryEndState();
 }
 
 function resetDeleteConfirm() {
@@ -1461,6 +1478,7 @@ function applyDefaultEntryTimes() {
 // 开始时间变化：结束时间按当前时长平移
 function syncEntryEndWithStart(markTouched = true) {
   if (markTouched) state.entryTimeTouched = true;
+  if ($('entryType').value === '待办' && $('qaEntryDue').checked) return;
   const start = CBCore.parseMinutes($('entryStart').value);
   if (start === null) {
     $('entryEnd').value = ''; // 开始时间被清空时结束时间一起清空
@@ -1534,7 +1552,11 @@ function openEntryModal(item = null, defaultType = '日程') {
   );
   resetDeleteConfirm();
   if (!item) applyDefaultEntryTimes(); // 新建时给日程填默认起止
-  syncEntryEndState();
+  $('qaEntryDue').checked = CBCore.isDeadline(item);
+  const lead = Number(item?.leadDays);
+  $('qaEntryLead').value = [1, 3, 7, 14].includes(lead) ? String(lead) : '7';
+  $('qaEntryEffort').value = item?.effortHours != null && item.effortHours !== '' ? String(item.effortHours) : '';
+  syncQaDueState();
 
   $('entryBackdrop').classList.remove('hidden');
   postNative({ action: 'setModalOpen', open: true });
@@ -1560,7 +1582,8 @@ async function saveEntry(event) {
   const submitBtn = $('entryForm').querySelector('button[type="submit"]');
   const start = $('entryStart').value;
   const end = $('entryEnd').value;
-  if ((!start && end) || (start && end && CBCore.parseMinutes(end) <= CBCore.parseMinutes(start))) {
+  const isDue = $('entryType').value === '待办' && $('qaEntryDue').checked;
+  if (!isDue && ((!start && end) || (start && end && CBCore.parseMinutes(end) <= CBCore.parseMinutes(start)))) {
     setStatus('结束时间需要晚于开始时间。', true);
     return;
   }
@@ -1579,6 +1602,19 @@ async function saveEntry(event) {
     place: $('entryPlace').value.trim(),
     done: state.editing?.done || false,
   };
+  if (isDue) {
+    payload.due = true;
+    payload.leadDays = Number($('qaEntryLead').value);
+    const effortRaw = $('qaEntryEffort').value.trim();
+    if (effortRaw !== '') payload.effortHours = Number(effortRaw);
+    else delete payload.effortHours;
+    delete payload.endTime;
+    payload.time = CBCore.buildTime(start, '');
+  } else {
+    delete payload.due;
+    delete payload.leadDays;
+    delete payload.effortHours;
+  }
   delete payload.id;
   if (state.editing && 'room' in state.editing) payload.room = payload.place;
   if (state.editing && 'display' in state.editing) payload.display = payload.title;
@@ -1988,6 +2024,12 @@ async function saveQuickAdd() {
     place: '',
     done: false,
   };
+  if (parsed.due) {
+    payload.due = true;
+    payload.leadDays = 7;
+    delete payload.endTime;
+    payload.time = CBCore.buildTime(parsed.startTime, '');
+  }
   if (state.quickAddPendingLink) {
     payload.link = state.quickAddPendingLink;
   }
@@ -2105,17 +2147,18 @@ $('entryType').addEventListener('change', () => {
     $('entryStart').value = '';
     $('entryEnd').value = '';
     state.entryTimeTouched = false;
-    syncEntryEndState();
+    syncQaDueState();
     return;
   }
   if (state.editing) {
-    syncEntryEndState();
+    syncQaDueState();
     return;
   }
   state.entryTimeTouched = false;
   applyDefaultEntryTimes();
-  syncEntryEndState();
+  syncQaDueState();
 });
+$('qaEntryDue').addEventListener('change', syncQaDueState);
 $('entryDate').addEventListener('change', () => {
   if (state.editing || state.entryTimeTouched) return;
   if ($('entryType').value !== '日程') return;

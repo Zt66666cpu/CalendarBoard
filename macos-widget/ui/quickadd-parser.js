@@ -82,7 +82,23 @@
       }
     }
 
-    return { type, date, startTime, endTime, title, raw: rawInput };
+    let due = false;
+    const DUE_WORD_RE = /(截止日期|截止|之前|以前)\s*[:：]?/g;
+    const DUE_ASCII_RE = /\b(ddl|due)\b\s*[:：]?/gi;
+    if (DUE_WORD_RE.test(workingText) || DUE_ASCII_RE.test(workingText)) due = true;
+    if (!due && results.length && results[0]) {
+      const m = results[0];
+      const after = workingText.charAt(Number(m.index) + String(m.text || '').length);
+      if (after === '前') due = true;
+    }
+    if (typeOverride === TYPE_SCHEDULE) due = false;
+    if (due) {
+      type = TYPE_TODO;
+      title = title.replace(DUE_WORD_RE, ' ').replace(DUE_ASCII_RE, ' ')
+        .replace(/^\s*前\s*/, '').replace(/\s+/g, ' ').trim() || title.trim();
+    }
+
+    return { type, date, startTime, endTime, title, due, raw: rawInput };
   }
 
   function formatPreview(parsed, todayIso) {
@@ -111,7 +127,7 @@
       timeLabel = parsed.startTime;
     }
     const when = timeLabel ? `${label} ${timeLabel}` : label;
-    return `${when} · ${parsed.type} · ${parsed.title}`;
+    return `${parsed.due ? '截止 · ' : ''}${when} · ${parsed.type} · ${parsed.title}`;
   }
 
   const api = { parse, formatPreview };

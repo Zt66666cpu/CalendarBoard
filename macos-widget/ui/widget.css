@@ -1167,3 +1167,17 @@ body.surface-quickAdd .quick-add-view {
   border-color: rgba(255, 118, 118, 0.9);
   box-shadow: 0 0 0 1px rgba(255, 118, 118, 0.45);
 }
+
+[hidden] {
+  display: none !important;
+}
+
+.form-stack label.check-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-stack label.check-row input {
+  width: auto;
+}

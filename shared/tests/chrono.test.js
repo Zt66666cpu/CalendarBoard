@@ -149,3 +149,37 @@ test('formatPreview 生成实时预览文案', () => {
     '今天 · 待办 · 买牛奶',
   );
 });
+
+const REF_DATE_WO2 = vm.runInContext('new Date(2026, 11, 7, 10, 0, 0)', context);
+
+function parseWo2(raw, typeOverride = null) {
+  return CBQuickAdd.parse(raw, REF_DATE_WO2, context.chrono, typeOverride);
+}
+
+test('WO-2 截止识别：周五前交论文', () => {
+  const parsed = parseWo2('周五前交论文');
+  assert.equal(parsed.due, true);
+  assert.equal(parsed.type, '待办');
+  assert.equal(parsed.date, '2026-12-11');
+  assert.equal(parsed.title, '交论文');
+});
+
+test('WO-2 截止识别：ddl 12月20日 课程报告', () => {
+  const parsed = parseWo2('ddl 12月20日 课程报告');
+  assert.equal(parsed.due, true);
+  assert.equal(parsed.date, '2026-12-20');
+  assert.equal(parsed.title, '课程报告');
+});
+
+test('WO-2 截止识别：截止12月9日 23:00 论文初稿', () => {
+  const parsed = parseWo2('截止12月9日 23:00 论文初稿');
+  assert.equal(parsed.due, true);
+  assert.equal(parsed.date, '2026-12-09');
+  assert.equal(parsed.startTime, '23:00');
+  assert.equal(parsed.title, '论文初稿');
+});
+
+test('WO-2 截止识别：明天下午3点开会', () => {
+  const parsed = parseWo2('明天下午3点开会');
+  assert.equal(parsed.due, false);
+});
