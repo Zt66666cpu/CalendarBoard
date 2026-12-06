@@ -22,7 +22,11 @@ final class NotchSpacerItem: NSObject {
     private(set) var appliedLength: CGFloat = 0
     private var pendingLength: CGFloat?
     private var debounceTimer: Timer?
-    private var lastRepositionAt: Date = .distantPast
+    private var repositionedThisSession = false
+
+    func resetRepositionGate() {
+        repositionedThisSession = false
+    }
 
     var onClick: (() -> Void)?
     /// 宽度真正写入 statusItem 后回调；控制器据此延迟重测空间（状态栏重排需要一点时间）
@@ -141,8 +145,8 @@ final class NotchSpacerItem: NSObject {
               let frame = windowFrame,
               foreignX >= geometry.notchRight - 2,
               foreignX < frame.minX - 1,
-              Date().timeIntervalSince(lastRepositionAt) > 30 else { return }
-        lastRepositionAt = Date()
+              !repositionedThisSession else { return }
+        repositionedThisSession = true
         let length = appliedLength
         let position = (geometry.screenFrame.maxX - foreignX) + length + 20
         layoutLog.debug("spacer reinstall position=\(position, privacy: .public)")

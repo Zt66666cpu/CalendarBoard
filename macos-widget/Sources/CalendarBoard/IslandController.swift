@@ -61,6 +61,9 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
     private var hasMeasuredSpace = false
     private var committedCompactTier: CompactLayout.Tier = .splitFull
     private var pendingCompactTier: CompactLayout.Tier?
+    private var lastCompactIdentity: String?
+    private var lastAnimatedLayoutAt = Date.distantPast
+    private var coalesceTimer: Timer?
     private var spaceProbeGeneration = 0
     private var spaceProbeTimer: Timer?
     private var layoutDebounceTimer: Timer?
@@ -210,6 +213,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
     @objc private func screenParametersDidChange() {
         Task { @MainActor [weak self] in
             guard let self else { return }
+            self.notchSpacer.resetRepositionGate()
             self.updateScreenState()
             if self.mode == .compact, !self.isFloatingScreen {
                 self.probeMenuBarSpace(immediate: false)
@@ -530,6 +534,9 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
         spacerProbeTimer = nil
         clickProbeTimers.forEach { $0.invalidate() }
         clickProbeTimers = []
+        coalesceTimer?.invalidate()
+        coalesceTimer = nil
+        lastCompactIdentity = nil
         pendingCompactTier = nil
         let wasDodging = (mouseDodgedSide != .none)
         mouseDodgedSide = .none
@@ -658,6 +665,20 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
         layoutLog.debug("layout \(String(describing: self.compactLayout), privacy: .public) -> \(String(describing: next), privacy: .public) animated=\(animated) reason=\(reason, privacy: .public)")
 
         if animated {
+            let since = Date().timeIntervalSince(lastAnimatedLayoutAt)
+            if since < 0.6 {
+                coalesceTimer?.invalidate()
+                let t = Timer(timeInterval: 0.6 - since, repeats: false) { [weak self] _ in
+                    Task { @MainActor in
+                        self?.coalesceTimer = nil
+                        self?.applyEffectiveCompactLayout(animated: true, fast: fast, reason: reason + "+coalesced")
+                    }
+                }
+                RunLoop.main.add(t, forMode: .common)
+                coalesceTimer = t
+                return
+            }
+            lastAnimatedLayoutAt = Date()
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             let duration: Double = reduceMotion ? 0.12 : (fast ? 0.16 : 0.22)
             withAnimation(.easeInOut(duration: duration)) {
@@ -821,7 +842,14 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
         mode = target
 
         if target == .compact, !isFloatingScreen {
-            recomputeCompactTierForStateChange()
+            let identity = timeline.compactState.identity
+            if identity != lastCompactIdentity {
+                lastCompactIdentity = identity
+                recomputeCompactTierForStateChange()
+            } else if hasMeasuredSpace {
+                let candidate = MenuBarSpaceProbe.selectTier(for: timeline.compactState, space: lastMeasuredSpace, currentTier: committedCompactTier)
+                scheduleTierTransitionIfNeeded(to: candidate)
+            }
             startSpaceProbingIfNeeded()
             probeMenuBarSpace(immediate: !hasMeasuredSpace)
         } else {

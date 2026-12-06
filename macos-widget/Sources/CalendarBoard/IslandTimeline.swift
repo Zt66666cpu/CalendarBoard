@@ -234,3 +234,16 @@ final class IslandTimeline: ObservableObject {
         String(format: "%02d:%02d", minutes / 60, minutes % 60)
     }
 }
+
+extension CompactDisplayState {
+    var identity: String {
+        switch self {
+        case .inClass(_, _, let title): return "inClass|\(title)"
+        case .upcomingSoon(_, let title): return "soon|\(title)"
+        case .deadlineToday(_, let title): return "deadline|\(title)"
+        case .upcomingLater(let start, let title): return "later|\(start)|\(title)"
+        case .todosOnly: return "todos"
+        case .hidden: return "hidden"
+        }
+    }
+}
