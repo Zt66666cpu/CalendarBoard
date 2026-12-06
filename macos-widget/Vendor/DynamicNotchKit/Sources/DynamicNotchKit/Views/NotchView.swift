@@ -5,7 +5,35 @@
 //  Created by Kai Azim on 2023-08-24.
 //
 
+import AppKit
 import SwiftUI
+
+struct NativeGlassBackground: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+            let v = NSView(); v.wantsLayer = true
+            v.layer?.backgroundColor = NSColor(calibratedRed: 0.055, green: 0.07, blue: 0.11, alpha: 0.92).cgColor
+            v.layer?.cornerRadius = 22
+            v.layer?.masksToBounds = true
+            return v
+        }
+        if #available(macOS 26.0, *) {
+            let v = NSGlassEffectView()
+            v.cornerRadius = 22
+            v.style = .clear
+            return v
+        }
+        let v = NSVisualEffectView()
+        v.material = .hudWindow
+        v.blendingMode = .behindWindow
+        v.state = .active
+        v.wantsLayer = true
+        v.layer?.cornerRadius = 22
+        v.layer?.masksToBounds = true
+        return v
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
 
 struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded: View, CompactLeading: View, CompactTrailing: View {
     @ObservedObject private var dynamicNotch: DynamicNotch<Expanded, CompactLeading, CompactTrailing>
@@ -56,21 +84,39 @@ struct NotchView<Expanded, CompactLeading, CompactTrailing>: View where Expanded
     var body: some View {
         notchContent()
             .background {
-                Rectangle()
-                    .foregroundStyle(.black)
-                    .padding(-50) // The opening/closing animation can overshoot, so this makes sure that it's still black
-            }
-            .mask {
-                NotchShape(
-                    topCornerRadius: topCornerRadius,
-                    bottomCornerRadius: bottomCornerRadius
-                )
-                .padding(.horizontal, 0.5)
-                .frame(
-                    width: dynamicNotch.state != .hidden ? nil : minWidth,
-                    height: dynamicNotch.state != .hidden ? nil : dynamicNotch.notchSize.height
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                if dynamicNotch.state == .expanded {
+                    ZStack(alignment: .top) {
+                        NativeGlassBackground()
+                            .padding(.horizontal, topCornerRadius)
+                            .padding(.top, max(0, dynamicNotch.notchSize.height - 22))
+                        Rectangle()
+                            .foregroundStyle(.black)
+                            .frame(height: dynamicNotch.notchSize.height)
+                            .mask {
+                                NotchShape(
+                                    topCornerRadius: topCornerRadius,
+                                    bottomCornerRadius: 0
+                                )
+                                .padding(.horizontal, 0.5)
+                            }
+                    }
+                } else {
+                    Rectangle()
+                        .foregroundStyle(.black)
+                        .padding(-50) // The opening/closing animation can overshoot, so this makes sure that it's still black
+                        .mask {
+                            NotchShape(
+                                topCornerRadius: topCornerRadius,
+                                bottomCornerRadius: bottomCornerRadius
+                            )
+                            .padding(.horizontal, 0.5)
+                            .frame(
+                                width: dynamicNotch.state != .hidden ? nil : minWidth,
+                                height: dynamicNotch.state != .hidden ? nil : dynamicNotch.notchSize.height
+                            )
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        }
+                }
             }
             .offset(x: xOffset)
             .animation(.smooth, value: [compactLeadingWidth, compactTrailingWidth])
