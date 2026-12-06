@@ -61,6 +61,8 @@ final class KnitTheme {
     static int DANGER_CLAY_BG = 0xFFF8E9E7;
     static int DANGER_BORDER = 0xFFE3C2BE;
 
+    static final int GLASS_FALLBACK_BG = 0xCC0E121C;
+
     private static final Map<String, BitmapShader> SHADER_CACHE = new HashMap<>();
 
     private KnitTheme() { }
@@ -159,6 +161,10 @@ final class KnitTheme {
     /** Large-radius warm card with optional delicate inner dashed stitch border. */
     static Drawable knitCard(Context context, int fillColor, int borderColor, float radiusDp, boolean stitched) {
         return new StitchedCardDrawable(context, fillColor, borderColor, radiusDp, stitched);
+    }
+
+    static Drawable glassCard(Context context) {
+        return ContextCompat.getDrawable(context, R.drawable.glass_card);
     }
 
     /** Smooth pill or rounded rectangle drawable. */

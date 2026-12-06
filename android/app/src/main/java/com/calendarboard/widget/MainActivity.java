@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /** CalendarBoard main screen with a swipeable month grid and a diffed agenda list. */
 public final class MainActivity extends AppCompatActivity implements Repo.Listener {
@@ -113,6 +114,9 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
     private ViewPager2 monthPager;
     private MonthPagerAdapter monthPagerAdapter;
     private AgendaAdapter agendaAdapter;
+    private View rootGlassView;
+    private boolean crossWindowBlurEnabled = false;
+    private Consumer<Boolean> blurListener;
 
     private int dp(float value) {
         return KnitTheme.dp(this, value);
@@ -123,6 +127,16 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         KnitTheme.load(this);
         Repo.get().loadFromCache(this);
         KnitTheme.configureEdgeToEdge(this);
+        if (Build.VERSION.SDK_INT >= 31) {
+            crossWindowBlurEnabled = getWindowManager().isCrossWindowBlurEnabled();
+            blurListener = enabled -> runOnUiThread(() -> {
+                crossWindowBlurEnabled = Boolean.TRUE.equals(enabled);
+                applyGlassBackground();
+            });
+            getWindowManager().addCrossWindowBlurEnabledListener(blurListener);
+        } else {
+            crossWindowBlurEnabled = false;
+        }
         pendingOpenReview = getIntent().getBooleanExtra(EXTRA_OPEN_REVIEW, false);
         if (Repo.get().snapshot().loggedIn) {
             showHome();
@@ -176,6 +190,9 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
 
     @Override protected void onDestroy() {
         generation++;
+        if (Build.VERSION.SDK_INT >= 31 && blurListener != null) {
+            getWindowManager().removeCrossWindowBlurEnabledListener(blurListener);
+        }
         Repo.get().removeListener(this);
         minuteHandler.removeCallbacks(minuteTick);
         executor.shutdown();
@@ -206,6 +223,12 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         renderFromSnapshot(snapshot);
     }
 
+    private void applyGlassBackground() {
+        if (rootGlassView == null) return;
+        rootGlassView.setBackgroundColor(
+                crossWindowBlurEnabled ? Color.TRANSPARENT : KnitTheme.GLASS_FALLBACK_BG);
+    }
+
     // ==================== Login ====================
 
     private void showLogin() {
@@ -219,7 +242,8 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setBackground(KnitTheme.knitCanvasBackground(this));
+        rootGlassView = scroll;
+        applyGlassBackground();
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -231,8 +255,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(24), dp(28), dp(24), dp(24));
-        card.setBackground(KnitTheme.knitCard(this, KnitTheme.SURFACE_OAT,
-                KnitTheme.BORDER_LINEN, 28, false));
+        card.setBackground(KnitTheme.glassCard(this));
         outer.addView(card, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -391,7 +414,8 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         list.setOverScrollMode(View.OVER_SCROLL_NEVER);
         list.setPadding(dp(16), dp(10), dp(16), dp(24));
         KnitTheme.applySystemBarPadding(list, false);
-        list.setBackground(KnitTheme.knitCanvasBackground(this));
+        rootGlassView = list;
+        applyGlassBackground();
 
         agendaAdapter = new AgendaAdapter();
         statusLabel = buildStatusLabel();
@@ -528,8 +552,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        card.setBackground(KnitTheme.knitCard(this, KnitTheme.SURFACE_OAT,
-                KnitTheme.BORDER_LINEN, 26, true));
+        card.setBackground(KnitTheme.glassCard(this));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.bottomMargin = dp(4);
@@ -611,8 +634,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackground(KnitTheme.knitCard(this, KnitTheme.SURFACE_OAT,
-                KnitTheme.BORDER_LINEN, 24, false));
+        card.setBackground(KnitTheme.glassCard(this));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.bottomMargin = dp(8);
@@ -1169,8 +1191,7 @@ public final class MainActivity extends AppCompatActivity implements Repo.Listen
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         text.setTextColor(KnitTheme.INK_SECONDARY);
         text.setPadding(dp(20), dp(26), dp(20), dp(26));
-        text.setBackground(KnitTheme.knitCard(this, KnitTheme.SURFACE_OAT,
-                KnitTheme.BORDER_LINEN, 24, false));
+        text.setBackground(KnitTheme.glassCard(this));
         text.setLayoutParams(new RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return text;

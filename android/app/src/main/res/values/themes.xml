@@ -8,4 +8,9 @@
     <style name="Theme.CalendarBoard.Dialog" parent="Theme.Material3.DayNight.Dialog">
         <item name="colorPrimary">@color/accent_cocoa</item>
     </style>
+    <style name="Theme.CalendarBoard.Glass" parent="Theme.CalendarBoard">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+    </style>
 </resources>

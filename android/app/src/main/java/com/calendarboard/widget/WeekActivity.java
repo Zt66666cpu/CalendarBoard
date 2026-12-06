@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -20,10 +21,15 @@ import org.json.JSONObject;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Warm knit 7-day agenda opened from the home screen widget. */
 public final class WeekActivity extends Activity {
     private static final int REQ_EDIT = 201;
+
+    private View rootGlassView;
+    private boolean crossWindowBlurEnabled = false;
+    private Consumer<Boolean> blurListener;
 
     private int dp(float v) { return KnitTheme.dp(this, v); }
 
@@ -31,7 +37,30 @@ public final class WeekActivity extends Activity {
         super.onCreate(state);
         KnitTheme.load(this);
         KnitTheme.configureEdgeToEdge(this);
+        if (Build.VERSION.SDK_INT >= 31) {
+            crossWindowBlurEnabled = getWindowManager().isCrossWindowBlurEnabled();
+            blurListener = enabled -> runOnUiThread(() -> {
+                crossWindowBlurEnabled = Boolean.TRUE.equals(enabled);
+                applyGlassBackground();
+            });
+            getWindowManager().addCrossWindowBlurEnabledListener(blurListener);
+        } else {
+            crossWindowBlurEnabled = false;
+        }
         render();
+    }
+
+    @Override protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 31 && blurListener != null) {
+            getWindowManager().removeCrossWindowBlurEnabledListener(blurListener);
+        }
+        super.onDestroy();
+    }
+
+    private void applyGlassBackground() {
+        if (rootGlassView == null) return;
+        rootGlassView.setBackgroundColor(
+                crossWindowBlurEnabled ? Color.TRANSPARENT : KnitTheme.GLASS_FALLBACK_BG);
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -42,7 +71,8 @@ public final class WeekActivity extends Activity {
     private void render() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(KnitTheme.knitCanvasBackground(this));
+        rootGlassView = root;
+        applyGlassBackground();
         root.setPadding(dp(18), dp(16), dp(18), dp(14));
         KnitTheme.applySystemBarPadding(root, false);
 
@@ -99,7 +129,7 @@ public final class WeekActivity extends Activity {
             LinearLayout dayCard = new LinearLayout(this);
             dayCard.setOrientation(LinearLayout.VERTICAL);
             dayCard.setPadding(dp(16), dp(14), dp(16), dp(14));
-            dayCard.setBackground(KnitTheme.knitCard(this, KnitTheme.SURFACE_OAT, KnitTheme.BORDER_LINEN, 22, true));
+            dayCard.setBackground(KnitTheme.glassCard(this));
             LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (!firstDay) cardLp.topMargin = dp(11);
             firstDay = false;
