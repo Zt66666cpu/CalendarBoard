@@ -1,6 +1,6 @@
 :root{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#f8fafc;background:#1e2935;font-size:15px}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 8%,#6d7188 0,transparent 33%),radial-gradient(circle at 10% 80%,#476275 0,transparent 38%),linear-gradient(150deg,#1b2b3c,#303544 62%,#1c2732)}
+body{margin:0;min-height:100vh;background:#1b2433}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.09);color:#f8fafc;padding:9px 13px}
 button:hover{background:rgba(255,255,255,.16)}
@@ -55,4 +55,26 @@ dialog::backdrop{background:rgba(0,0,0,.62);backdrop-filter:blur(4px)}.time-row{
 .due-today{background:#ff6b6b}
 .due-urgent{background:#ffa94d}
 .due-soon{background:#8fb3d9}
+#glassBackdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;background:linear-gradient(135deg,#3a1c71,#d76d77 55%,#ffaf7b)}
+#glassBackdrop i{position:absolute;border-radius:50%;animation:cbDrift 18s ease-in-out infinite alternate}
+#glassBackdrop i:nth-child(1){width:46vw;height:46vw;left:-8vw;top:-10vw;background:radial-gradient(circle at 35% 35%,#ff9a8b,#ff6a88 45%,transparent 70%)}
+#glassBackdrop i:nth-child(2){width:40vw;height:40vw;right:-6vw;top:5vh;background:radial-gradient(circle at 50% 50%,#7ee8fa,#4facfe 50%,transparent 72%);animation-duration:22s}
+#glassBackdrop i:nth-child(3){width:50vw;height:50vw;left:25vw;bottom:-22vw;background:radial-gradient(circle,#c6ffb3,#43e97b 40%,transparent 70%);animation-duration:26s}
+#glassBackdrop i:nth-child(4){width:30vw;height:30vw;left:38vw;top:12vh;background:radial-gradient(circle,#fddb92,#f6a14c 50%,transparent 72%);animation-duration:20s}
+@keyframes cbDrift{to{transform:translate(8vw,6vh) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){#glassBackdrop i{animation:none}}
+
+.panel,dialog{background:rgba(255,255,255,.04);
+  box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.75),inset -1px -1px 0 rgba(255,255,255,.25),inset 0 0 22px rgba(255,255,255,.18),0 12px 34px rgba(0,0,0,.22);
+  border-color:transparent;position:relative;isolation:isolate}
+.panel::before,dialog::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+  background:radial-gradient(120% 60% at 15% 0%,rgba(255,255,255,.35),transparent 45%),radial-gradient(80% 40% at 100% 100%,rgba(255,255,255,.14),transparent 60%)}
+.glass-lens .panel,.glass-lens dialog{backdrop-filter:var(--glass-filter,blur(1.5px)) saturate(1.8) brightness(1.06)}
+.glass-lite .panel,.glass-lite dialog{-webkit-backdrop-filter:blur(6px) saturate(1.6);backdrop-filter:blur(6px) saturate(1.6)}
+.item{background:rgba(255,255,255,.07);box-shadow:inset 1px 1px 0 rgba(255,255,255,.45),inset -1px -1px 0 rgba(255,255,255,.1)}
+.panel,.item,dialog{text-shadow:0 1px 2px rgba(0,0,0,.35)}
+@media (prefers-reduced-transparency:reduce){
+  .panel,dialog{background:rgba(14,18,28,.72)!important;-webkit-backdrop-filter:blur(20px)!important;backdrop-filter:blur(20px)!important}
+  #glassBackdrop i{display:none}
+}
 
