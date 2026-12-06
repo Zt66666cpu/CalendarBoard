@@ -128,6 +128,8 @@ struct CompactStateMetrics {
         case .upcomingSoon:
             // 图标约 18pt，完整文字按真实字体测量，短写“N′”约 24pt
             return CompactStateMetrics(iconWidth: 18, fullTextWidth: fullWidth, shortTextWidth: 24, supportsShortText: true)
+        case .deadlineToday:
+            return CompactStateMetrics(iconWidth: 18, fullTextWidth: fullWidth, shortTextWidth: 30, supportsShortText: true)
         case .upcomingLater(let startText, _):
             // 图标约 18pt，完整文字按真实字体测量；整点短写“H点”约 28pt，非整点缩小字号约 34pt
             let isWholeHour = startText.hasSuffix(":00")

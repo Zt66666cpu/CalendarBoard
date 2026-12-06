@@ -11,17 +11,24 @@ struct TimelineClass: Codable, Equatable {
     let place: String?
 }
 
+struct TimelineDeadline: Codable, Equatable {
+    let title: String
+    let dueMinutes: Int
+}
+
 struct TimelinePayload: Codable, Equatable {
     let date: String
     let classes: [TimelineClass]
     let openTodos: Int
     let pending: Int
     let reviewAt: Int?
+    let deadlinesToday: [TimelineDeadline]?
 }
 
 enum CompactDisplayState: Equatable {
     case inClass(remainingMinutes: Int, progress: Double, title: String)
     case upcomingSoon(inMinutes: Int, title: String)
+    case deadlineToday(minutesLeft: Int, title: String)
     case upcomingLater(startTimeText: String, title: String)
     case todosOnly(count: Int)
     case hidden
@@ -142,16 +149,23 @@ final class IslandTimeline: ObservableObject {
             return
         }
 
+        if let next = sortedClasses.first(where: { $0.start > nowMin }), next.start - nowMin <= 60 {
+            setCompactState(.upcomingSoon(inMinutes: next.start - nowMin, title: next.title))
+            return
+        }
+
+        if let due = (payload.deadlinesToday ?? [])
+            .filter({ $0.dueMinutes > nowMin })
+            .min(by: { $0.dueMinutes < $1.dueMinutes }) {
+            setCompactState(.deadlineToday(minutesLeft: due.dueMinutes - nowMin, title: due.title))
+            return
+        }
+
         if let next = sortedClasses.first(where: { $0.start > nowMin }) {
-            let minutesUntilStart = next.start - nowMin
-            if minutesUntilStart <= 60 {
-                setCompactState(.upcomingSoon(inMinutes: minutesUntilStart, title: next.title))
-            } else {
-                setCompactState(.upcomingLater(
-                    startTimeText: Self.formatMinutes(next.start),
-                    title: next.title
-                ))
-            }
+            setCompactState(.upcomingLater(
+                startTimeText: Self.formatMinutes(next.start),
+                title: next.title
+            ))
             return
         }
 

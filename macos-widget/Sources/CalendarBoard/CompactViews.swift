@@ -140,6 +140,10 @@ private func compactIconView(
         Image(systemName: "book.closed.fill")
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(islandCourseColor)
+    case .deadlineToday:
+        Image(systemName: "flag.fill")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(Color(red: 1.0, green: 0x6B / 255.0, blue: 0x6B / 255.0))
     case .upcomingLater:
         Image(systemName: "book.closed.fill")
             .font(.system(size: 12, weight: .semibold))
@@ -169,6 +173,12 @@ private func compactFullTextView(for state: CompactDisplayState) -> some View {
             .monospacedDigit()
             .lineLimit(1)
             .foregroundStyle(islandCourseColor)
+    case .deadlineToday(let minutesLeft, _):
+        Text(CompactTextMeasure.deadlineTimeText(minutesLeft: minutesLeft))
+            .font(.system(size: 12, weight: .medium))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(Color(red: 1.0, green: 0x6B / 255.0, blue: 0x6B / 255.0))
     case .upcomingLater(let startText, _):
         Text(startText)
             .font(.system(size: 12, weight: .medium))
@@ -201,6 +211,11 @@ private func compactShortTextView(for state: CompactDisplayState) -> some View {
             .monospacedDigit()
             .lineLimit(1)
             .foregroundStyle(islandCourseColor)
+    case .deadlineToday:
+        Text("截止")
+            .font(.system(size: 12, weight: .medium))
+            .lineLimit(1)
+            .foregroundStyle(Color(red: 1.0, green: 0x6B / 255.0, blue: 0x6B / 255.0))
     case .upcomingLater(let startText, _):
         if startText.hasSuffix(":00") {
             let hour = Int(startText.prefix(2)).map(String.init) ?? String(startText.prefix(2))

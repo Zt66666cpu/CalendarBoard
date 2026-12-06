@@ -188,6 +188,7 @@ final class Notifier {
         String title = item.optString("title", "未命名");
         String place = placeOf(item);
         boolean active = plan.kind == IslandPlanner.Kind.ACTIVE;
+        boolean deadline = plan.kind == IslandPlanner.Kind.DEADLINE;
 
         String heading;
         String baseLine;
@@ -195,6 +196,9 @@ final class Notifier {
         if (active) {
             heading = place.isEmpty() ? title : title + " · " + place;
             baseLine = startText + "–" + formatEpochTime(plan.targetMs);
+        } else if (deadline) {
+            heading = "截止 · " + title;
+            baseLine = "今天 " + formatEpochTime(plan.targetMs) + " 截止";
         } else {
             if ("日程".equals(type)) heading = "日程 · " + title;
             else if ("待办".equals(type)) heading = "待办 · " + title;
@@ -214,6 +218,8 @@ final class Notifier {
         String publicText;
         if (active) {
             publicText = "有正在进行的安排";
+        } else if (deadline) {
+            publicText = "今天 " + formatEpochTime(plan.targetMs) + " 有截止事项";
         } else if (IslandPlanner.CHIP_USES_CHRONOMETER) {
             // 不再每分钟重发，"N分后"会过期，锁屏改显示固定的开始时刻
             publicText = startText + " 有安排";

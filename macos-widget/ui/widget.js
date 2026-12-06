@@ -1436,6 +1436,9 @@ function pushTimeline() {
   const openTodos = dayData.todos.filter((it) => !CBCore.isDone(it)).length;
   const pending = dayData.pending.filter((it) => !CBCore.isDone(it)).length;
   const reviewAt = CBCore.reviewTriggerMinutes(state.items, today);
+  const deadlinesToday = CBCore.deadlineCountdown(state.items, today)
+    .filter((e) => e.daysLeft === 0)
+    .map((e) => ({ title: e.item.title || '', dueMinutes: CBCore.itemStart(e.item) ?? 1439 }));
   postNative({
     action: 'islandTimeline',
     date: today,
@@ -1443,6 +1446,7 @@ function pushTimeline() {
     openTodos,
     pending,
     reviewAt,
+    deadlinesToday,
   });
 }
 

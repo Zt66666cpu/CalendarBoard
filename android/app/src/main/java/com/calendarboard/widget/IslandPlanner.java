@@ -30,7 +30,7 @@ final class IslandPlanner {
     static final boolean CHIP_USES_CHRONOMETER = true;
     static final int TICK_MIN = 5;
 
-    enum Kind { ACTIVE, UPCOMING, NONE }
+    enum Kind { ACTIVE, UPCOMING, DEADLINE, NONE }
 
     static final class Plan {
         final Kind kind;
@@ -166,6 +166,24 @@ final class IslandPlanner {
                     lead.durationMinutes, 0, shortText, nextUp, next);
         }
 
+        List<Items.DeadlineEntry> deadlines = Items.deadlineCountdown(all, today);
+        JSONObject bestDeadline = null;
+        long bestDueMs = Long.MAX_VALUE;
+        for (Items.DeadlineEntry entry : deadlines) {
+            if (entry.daysLeft != 0) continue;
+            Integer startMin = Items.itemStart(entry.item);
+            int dueMin = startMin != null ? startMin : 23 * 60 + 59;
+            long dueMs = toMillis(todayDate.atTime(dueMin / 60, dueMin % 60), zone);
+            if (dueMs > nowMs && dueMs < bestDueMs) {
+                bestDueMs = dueMs;
+                bestDeadline = entry.item;
+            }
+        }
+        if (bestDeadline != null) {
+            return new Plan(Kind.DEADLINE, bestDeadline, nowMs, bestDueMs,
+                    0, 0, "今日截止", Collections.emptyList(), Math.min(bestDueMs, nextEventMs));
+        }
+
         long nextChange = earliestFutureWindowMs == Long.MAX_VALUE ? 0L : earliestFutureWindowMs;
         return new Plan(Kind.NONE, null, 0L, 0L, 0, 0, "", Collections.emptyList(), nextChange);
     }
@@ -198,6 +216,7 @@ final class IslandPlanner {
                                          ZoneId zone) {
         if (item == null || Items.isMeta(item)) return null;
         if (Items.isArchived(item, today)) return null;
+        if (Items.isDeadline(item)) return null;
 
         String dateStr = item.optString("date", "");
         if (!today.equals(dateStr) && !tomorrow.equals(dateStr)) return null;

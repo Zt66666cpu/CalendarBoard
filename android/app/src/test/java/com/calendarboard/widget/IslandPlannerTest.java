@@ -163,4 +163,45 @@ public class IslandPlannerTest {
         assertEquals("马上", imminent.shortText);
         assertTrue(imminent.shortText.length() <= 7);
     }
+
+    @Test
+    public void testDeadlineTodayBeforeDueReturnsDeadline() throws Exception {
+        JSONObject dl = item("dl1", "待办", TODAY, "交论文", "18:00", null, false);
+        dl.put("due", true);
+        IslandPlanner.Plan p = IslandPlanner.plan(
+                Collections.singletonList(dl), TODAY.atTime(10, 0), ZONE);
+        assertEquals(IslandPlanner.Kind.DEADLINE, p.kind);
+        assertEquals("dl1", p.item.getString("_row_id"));
+        assertEquals(ms(TODAY.atTime(18, 0)), p.targetMs);
+        assertEquals(ms(TODAY.atTime(18, 0)), p.nextChangeMs);
+    }
+
+    @Test
+    public void testUpcomingCourseOverridesTodayDeadline() throws Exception {
+        JSONObject dl = item("dl1", "待办", TODAY, "交论文", "18:00", null, false);
+        dl.put("due", true);
+        JSONObject course = item("c1", "课程", TODAY, "高等数学", "10:20", "11:55", false);
+        IslandPlanner.Plan p = IslandPlanner.plan(
+                Arrays.asList(dl, course), TODAY.atTime(10, 0), ZONE);
+        assertEquals(IslandPlanner.Kind.UPCOMING, p.kind);
+        assertEquals("c1", p.item.getString("_row_id"));
+    }
+
+    @Test
+    public void testDeadlineAfterDueReturnsNone() throws Exception {
+        JSONObject dl = item("dl1", "待办", TODAY, "交论文", "18:00", null, false);
+        dl.put("due", true);
+        IslandPlanner.Plan p = IslandPlanner.plan(
+                Collections.singletonList(dl), TODAY.atTime(18, 30), ZONE);
+        assertEquals(IslandPlanner.Kind.NONE, p.kind);
+    }
+
+    @Test
+    public void testCompletedDeadlineReturnsNone() throws Exception {
+        JSONObject dl = item("dl1", "待办", TODAY, "交论文", "18:00", null, true);
+        dl.put("due", true);
+        IslandPlanner.Plan p = IslandPlanner.plan(
+                Collections.singletonList(dl), TODAY.atTime(10, 0), ZONE);
+        assertEquals(IslandPlanner.Kind.NONE, p.kind);
+    }
 }
