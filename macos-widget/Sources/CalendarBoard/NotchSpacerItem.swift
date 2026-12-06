@@ -1,4 +1,7 @@
 import AppKit
+import os
+
+private let layoutLog = Logger(subsystem: "com.calendarboard", category: "layout")
 
 /// 为刘海右侧胶囊占位的透明状态栏项：让系统把其他图标往右排，而不是被胶囊盖住。
 /// 本进程窗口会被 MenuBarSpaceProbe 排除，所以占位生效后，现有分档逻辑无需任何特殊分支。
@@ -105,6 +108,9 @@ final class NotchSpacerItem: NSObject {
     }
 
     private func apply(_ length: CGFloat, to item: NSStatusItem) {
+        if appliedLength != length {
+            layoutLog.debug("spacer length \(self.appliedLength, privacy: .public) -> \(length, privacy: .public)")
+        }
         item.length = length
         appliedLength = length
         onLengthApplied?()
@@ -138,8 +144,9 @@ final class NotchSpacerItem: NSObject {
               Date().timeIntervalSince(lastRepositionAt) > 30 else { return }
         lastRepositionAt = Date()
         let length = appliedLength
-        uninstall()
         let position = (geometry.screenFrame.maxX - foreignX) + length + 20
+        layoutLog.debug("spacer reinstall position=\(position, privacy: .public)")
+        uninstall()
         UserDefaults.standard.set(Double(position), forKey: Self.preferredPositionKey)
         install()
         if let item = statusItem {

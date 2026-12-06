@@ -3,6 +3,9 @@ import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 import DynamicNotchKit
+import os
+
+private let layoutLog = Logger(subsystem: "com.calendarboard", category: "layout")
 
 enum IslandSurface: String {
     case today
@@ -533,9 +536,9 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
 
         if isFloatingScreen {
             committedCompactTier = .splitFull
-            applyEffectiveCompactLayout(animated: false)
+            applyEffectiveCompactLayout(animated: false, reason: "floating")
         } else if wasDodging {
-            applyEffectiveCompactLayout(animated: false)
+            applyEffectiveCompactLayout(animated: false, reason: "dodge-restore")
         }
     }
 
@@ -554,6 +557,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
             }
 
             let isFirstProbe = !self.hasMeasuredSpace
+            layoutLog.debug("probe first=\(isFirstProbe) left=\(space.leftAvailable, privacy: .public) right=\(space.rightAvailable, privacy: .public) overflow=\(space.overflowExpanded) foreignMinX=\(String(describing: space.leftmostForeignStatusMinX), privacy: .public)")
             self.hasMeasuredSpace = true
             let overflowChanged = space.overflowExpanded != self.lastMeasuredSpace.overflowExpanded
             self.lastMeasuredSpace = space
@@ -576,13 +580,13 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
                 self.layoutDebounceTimer = nil
                 self.pendingCompactTier = nil
                 self.committedCompactTier = candidateTier
-                self.applyEffectiveCompactLayout(animated: !isFirstProbe)
+                self.applyEffectiveCompactLayout(animated: !isFirstProbe, reason: isFirstProbe ? "probe-first" : "probe-immediate")
             } else {
                 self.scheduleTierTransitionIfNeeded(to: candidateTier)
             }
 
             if overflowChanged {
-                self.applyEffectiveCompactLayout(animated: true, fast: true)
+                self.applyEffectiveCompactLayout(animated: true, fast: true, reason: "overflow")
             }
         }
     }
@@ -612,7 +616,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
                 }
                 self.pendingCompactTier = nil
                 self.committedCompactTier = targetTier
-                self.applyEffectiveCompactLayout(animated: true)
+                self.applyEffectiveCompactLayout(animated: true, reason: "tier-debounced")
             }
         }
         RunLoop.main.add(layoutDebounceTimer!, forMode: .common)
@@ -622,7 +626,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
     private func recomputeCompactTierForStateChange() {
         guard !isFloatingScreen else {
             committedCompactTier = .splitFull
-            applyEffectiveCompactLayout(animated: false)
+            applyEffectiveCompactLayout(animated: false, reason: "floating")
             return
         }
         guard hasMeasuredSpace else { return }
@@ -635,10 +639,10 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
         layoutDebounceTimer = nil
         pendingCompactTier = nil
         committedCompactTier = candidateTier
-        applyEffectiveCompactLayout(animated: true)
+        applyEffectiveCompactLayout(animated: true, reason: "state-change")
     }
 
-    private func applyEffectiveCompactLayout(animated: Bool, fast: Bool = false) {
+    private func applyEffectiveCompactLayout(animated: Bool, fast: Bool = false, reason: String) {
         let next: CompactLayout
         if isFloatingScreen {
             next = .defaultLayout
@@ -651,6 +655,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
             next = resolved
         }
         guard next != compactLayout else { return }
+        layoutLog.debug("layout \(String(describing: self.compactLayout), privacy: .public) -> \(String(describing: next), privacy: .public) animated=\(animated) reason=\(reason, privacy: .public)")
 
         if animated {
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -693,7 +698,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
             dodgeRestoreTimer = nil
             if mouseDodgedSide != detected {
                 mouseDodgedSide = detected
-                applyEffectiveCompactLayout(animated: true, fast: true)
+                applyEffectiveCompactLayout(animated: true, fast: true, reason: "mouse-dodge")
             }
         } else if mouseDodgedSide != .none, dodgeRestoreTimer == nil {
             // 鼠标离开菜单栏靠近区域 1 秒后再恢复该侧胶囊；恢复前补测一次空间，
@@ -713,7 +718,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
                         self.restoreMouseDodgeWithFreshProbe()
                     } else if self.mouseDodgedSide != currentDetected {
                         self.mouseDodgedSide = currentDetected
-                        self.applyEffectiveCompactLayout(animated: true, fast: true)
+                        self.applyEffectiveCompactLayout(animated: true, fast: true, reason: "mouse-dodge")
                     }
                 }
             }
@@ -751,7 +756,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
                 currentTier: self.committedCompactTier
             )
             self.mouseDodgedSide = .none
-            self.applyEffectiveCompactLayout(animated: true)
+            self.applyEffectiveCompactLayout(animated: true, reason: "dodge-restore")
         }
     }
 

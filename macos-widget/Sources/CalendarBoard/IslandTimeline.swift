@@ -1,5 +1,8 @@
 import Combine
 import Foundation
+import os
+
+private let layoutLog = Logger(subsystem: "com.calendarboard", category: "layout")
 
 struct TimelineClass: Codable, Equatable {
     let title: String
@@ -197,6 +200,8 @@ final class IslandTimeline: ObservableObject {
 
     private func setCompactState(_ state: CompactDisplayState) {
         guard state != compactState else { return }
+        let old = compactState
+        layoutLog.debug("state \(String(describing: old), privacy: .public) -> \(String(describing: state), privacy: .public)")
         compactState = state
         onCompactStateChanged?(state)
     }
