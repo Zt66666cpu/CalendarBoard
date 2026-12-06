@@ -113,7 +113,7 @@ final class NotchSpacerItem: NSObject {
 
     private func apply(_ length: CGFloat, to item: NSStatusItem) {
         if appliedLength != length {
-            layoutLog.debug("spacer length \(self.appliedLength, privacy: .public) -> \(length, privacy: .public)")
+            layoutLog.notice("spacer length \(self.appliedLength, privacy: .public) -> \(length, privacy: .public)")
         }
         item.length = length
         appliedLength = length
@@ -149,7 +149,7 @@ final class NotchSpacerItem: NSObject {
         repositionedThisSession = true
         let length = appliedLength
         let position = (geometry.screenFrame.maxX - foreignX) + length + 20
-        layoutLog.debug("spacer reinstall position=\(position, privacy: .public)")
+        layoutLog.notice("spacer reinstall position=\(position, privacy: .public)")
         uninstall()
         UserDefaults.standard.set(Double(position), forKey: Self.preferredPositionKey)
         install()

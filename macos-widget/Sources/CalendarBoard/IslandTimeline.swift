@@ -215,7 +215,7 @@ final class IslandTimeline: ObservableObject {
     private func setCompactState(_ state: CompactDisplayState) {
         guard state != compactState else { return }
         let old = compactState
-        layoutLog.debug("state \(String(describing: old), privacy: .public) -> \(String(describing: state), privacy: .public)")
+        layoutLog.notice("state \(String(describing: old), privacy: .public) -> \(String(describing: state), privacy: .public)")
         compactState = state
         onCompactStateChanged?(state)
     }

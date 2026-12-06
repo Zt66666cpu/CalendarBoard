@@ -71,6 +71,16 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
     private var mouseDodgedSide: MouseDodgeSide = .none
     private var dodgeRestoreTimer: Timer?
 
+    private struct ScreenLayoutSignature: Equatable {
+        let frame: CGRect
+        let safeAreaTop: CGFloat
+        let menuBarHeight: CGFloat
+        let auxLeftWidth: CGFloat?
+        let auxRightWidth: CGFloat?
+        let isFloating: Bool
+    }
+    private var lastScreenSignature: ScreenLayoutSignature?
+
     private var isModalOpen = false
     private var isInputFocused = false
     private var pinnedByHotkey = false
@@ -195,8 +205,21 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
         fatalError("No screen available")
     }
 
+    private func screenSignature(for screen: NSScreen) -> ScreenLayoutSignature {
+        ScreenLayoutSignature(
+            frame: screen.frame,
+            safeAreaTop: screen.safeAreaInsets.top,
+            menuBarHeight: screen.frame.maxY - screen.visibleFrame.maxY,
+            auxLeftWidth: screen.auxiliaryTopLeftArea?.width,
+            auxRightWidth: screen.auxiliaryTopRightArea?.width,
+            isFloating: !Self.screenHasNotch(screen)
+        )
+    }
+
     private func updateScreenState() {
-        let floating = !Self.screenHasNotch(targetScreen())
+        let screen = targetScreen()
+        lastScreenSignature = screenSignature(for: screen)
+        let floating = !Self.screenHasNotch(screen)
         isFloatingScreen = floating
         webBridge.setSurfaceStyle(floating ? "floating" : "notch")
 
@@ -213,6 +236,9 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
     @objc private func screenParametersDidChange() {
         Task { @MainActor [weak self] in
             guard let self else { return }
+            let sig = self.screenSignature(for: self.targetScreen())
+            guard sig != self.lastScreenSignature else { return }
+            layoutLog.notice("screenParams changed frame=\(NSStringFromRect(sig.frame), privacy: .public) menuBarH=\(sig.menuBarHeight, privacy: .public) floating=\(sig.isFloating)")
             self.notchSpacer.resetRepositionGate()
             self.updateScreenState()
             if self.mode == .compact, !self.isFloatingScreen {
@@ -593,6 +619,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
             }
 
             if overflowChanged {
+                layoutLog.notice("overflow changed -> \(space.overflowExpanded) left=\(space.leftAvailable, privacy: .public) right=\(space.rightAvailable, privacy: .public)")
                 self.applyEffectiveCompactLayout(animated: true, fast: true, reason: "overflow")
             }
         }
@@ -662,7 +689,7 @@ final class IslandController: ObservableObject, WebBridgeDelegate {
             next = resolved
         }
         guard next != compactLayout else { return }
-        layoutLog.debug("layout \(String(describing: self.compactLayout), privacy: .public) -> \(String(describing: next), privacy: .public) animated=\(animated) reason=\(reason, privacy: .public)")
+        layoutLog.notice("layout \(String(describing: self.compactLayout), privacy: .public) -> \(String(describing: next), privacy: .public) animated=\(animated) reason=\(reason, privacy: .public)")
 
         if animated {
             let since = Date().timeIntervalSince(lastAnimatedLayoutAt)

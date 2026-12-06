@@ -91,6 +91,15 @@ public final class DynamicNotch<Expanded, CompactLeading, CompactTrailing>: Obse
 
     private var closePanelTask: Task<(), Never>? // Used to close the panel after hiding completes
 
+    private struct WindowLayout: Equatable {
+        let screenFrame: NSRect
+        let notchSize: CGSize
+        let menubarHeight: CGFloat
+        let style: DynamicNotchStyle
+        let panelFrame: NSRect
+    }
+    private var currentWindowLayout: WindowLayout?
+
     /// Creates a new DynamicNotch with custom content and style.
     /// - Parameters:
     ///   - hoverBehavior: defines the hover behavior of the notch, which allows for different interactions such as haptic feedback, increased shadow etc.
@@ -150,11 +159,27 @@ public final class DynamicNotch<Expanded, CompactLeading, CompactTrailing>: Obse
         Task {
             let sequence = NotificationCenter.default.notifications(named: NSApplication.didChangeScreenParametersNotification)
             for await _ in sequence.map(\.name) {
-                // 本地修改（CalendarBoard）：隐藏态不建窗口；非隐藏态在原屏幕上重建，且不抢前台。
+                // 本地修改（CalendarBoard）：隐藏态不建窗口；未改变几何与样式的通知（如 HDR headroom / 亮度 / True Tone）
+                // 直接忽略，避免高频销毁重建 DynamicNotchPanel 导致抽搐。
                 guard state != .hidden,
                       let screen = windowController?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
                 else { continue }
-                initializeWindow(screen: screen, orderFront: true)
+                let nextLayout = computeWindowLayout(for: screen)
+                if nextLayout == currentWindowLayout, windowController?.window != nil {
+                    continue
+                }
+                if let current = currentWindowLayout,
+                   current.style == nextLayout.style,
+                   let panel = windowController?.window {
+                    notchSize = nextLayout.notchSize
+                    menubarHeight = nextLayout.menubarHeight
+                    if panel.frame != nextLayout.panelFrame {
+                        panel.setFrame(nextLayout.panelFrame, display: true)
+                    }
+                    currentWindowLayout = nextLayout
+                } else {
+                    initializeWindow(screen: screen, orderFront: true)
+                }
             }
         }
     }
@@ -351,26 +376,10 @@ private extension DynamicNotch {
         return style
     }
 
-    /// Initializes the window for the DynamicNotch.
-    /// - Parameter screen: the screen to initialize the window on.
-    /// - Parameter orderFront: whether to order the window front immediately (default: true)
-    func initializeWindow(screen: NSScreen, orderFront: Bool = true) {
-        // so that we don't have a duplicate window
-        deinitializeWindow()
-
-        notchSize = screen.notchFrameWithMenubarAsBackup.size
-        menubarHeight = screen.menubarHeight
-
-        let style = effectiveStyle(for: screen)
-        let view = NSHostingView(rootView: NotchContentView(dynamicNotch: self, style: style))
-
-        let panel = DynamicNotchPanel(
-            contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: true
-        )
-        panel.contentView = view
+    private func computeWindowLayout(for screen: NSScreen) -> WindowLayout {
+        let computedNotchSize = screen.notchFrameWithMenubarAsBackup.size
+        let computedMenubarHeight = screen.menubarHeight
+        let computedStyle = effectiveStyle(for: screen)
 
         // 本地修改（CalendarBoard）：优先使用宿主提供的固定尺寸，避免展开过程中裁切，
         // 以及展开结束后再 setFrame 造成的尺寸跳变。
@@ -388,13 +397,37 @@ private extension DynamicNotch {
             y: screen.frame.maxY - size.height
         )
 
-        panel.setFrame(
-            NSRect(
-                origin: origin,
-                size: size
-            ),
-            display: false
+        return WindowLayout(
+            screenFrame: screen.frame,
+            notchSize: computedNotchSize,
+            menubarHeight: computedMenubarHeight,
+            style: computedStyle,
+            panelFrame: NSRect(origin: origin, size: size)
         )
+    }
+
+    /// Initializes the window for the DynamicNotch.
+    /// - Parameter screen: the screen to initialize the window on.
+    /// - Parameter orderFront: whether to order the window front immediately (default: true)
+    func initializeWindow(screen: NSScreen, orderFront: Bool = true) {
+        // so that we don't have a duplicate window
+        deinitializeWindow()
+
+        let layout = computeWindowLayout(for: screen)
+        notchSize = layout.notchSize
+        menubarHeight = layout.menubarHeight
+
+        let view = NSHostingView(rootView: NotchContentView(dynamicNotch: self, style: layout.style))
+
+        let panel = DynamicNotchPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        panel.contentView = view
+
+        panel.setFrame(layout.panelFrame, display: false)
 
         panel.layoutIfNeeded()
 
@@ -403,6 +436,7 @@ private extension DynamicNotch {
         }
 
         windowController = .init(window: panel)
+        currentWindowLayout = layout
     }
 
     /// Shows the window if it exists but hasn't been ordered front yet.
@@ -423,6 +457,7 @@ private extension DynamicNotch {
 
     /// Deinitializes the window and removes it from the screen.
     func deinitializeWindow() {
+        currentWindowLayout = nil
         guard let windowController else { return }
         windowController.close()
         self.windowController = nil
