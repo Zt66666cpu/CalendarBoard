@@ -2,15 +2,11 @@
 <resources>
     <style name="Theme.CalendarBoard" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/bg_cream</item>
-        <item name="android:statusBarColor">@color/bg_cream</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="colorPrimary">@color/accent_cocoa</item>
     </style>
     <style name="Theme.CalendarBoard.Dialog" parent="Theme.Material3.DayNight.Dialog">
         <item name="colorPrimary">@color/accent_cocoa</item>
-    </style>
-    <style name="Theme.CalendarBoard.Glass" parent="Theme.CalendarBoard">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowShowWallpaper">true</item>
     </style>
 </resources>

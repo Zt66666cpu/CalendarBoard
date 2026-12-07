@@ -9,8 +9,10 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -60,8 +62,6 @@ final class KnitTheme {
     static int DANGER_CLAY = 0xFFB85D57;
     static int DANGER_CLAY_BG = 0xFFF8E9E7;
     static int DANGER_BORDER = 0xFFE3C2BE;
-
-    static final int GLASS_FALLBACK_BG = 0xCC0E121C;
 
     private static final Map<String, BitmapShader> SHADER_CACHE = new HashMap<>();
 
@@ -165,6 +165,11 @@ final class KnitTheme {
 
     static Drawable glassCard(Context context) {
         return ContextCompat.getDrawable(context, R.drawable.glass_card);
+    }
+
+    /** Fixed, high-contrast ambient frosted-glass backdrop (opaque, zero wallpaper bleed). */
+    static Drawable glassCanvasBackground(Context context) {
+        return new AmbientGlassBackdropDrawable(isDark(context));
     }
 
     /** Smooth pill or rounded rectangle drawable. */
@@ -292,5 +297,83 @@ final class KnitTheme {
         @Override public void setAlpha(int alpha) { fillPaint.setAlpha(alpha); }
         @Override public void setColorFilter(ColorFilter colorFilter) { fillPaint.setColorFilter(colorFilter); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final class AmbientGlassBackdropDrawable extends Drawable {
+        private final boolean dark;
+        private final Paint basePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint warmGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        private final Paint coolGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+
+        AmbientGlassBackdropDrawable(boolean dark) {
+            this.dark = dark;
+        }
+
+        @Override
+        protected void onBoundsChange(Rect bounds) {
+            super.onBoundsChange(bounds);
+            float w = bounds.width();
+            float h = bounds.height();
+            if (w <= 0f || h <= 0f) return;
+
+            float x0 = bounds.left;
+            float y0 = bounds.top;
+            float maxDim = Math.max(w, h);
+
+            if (dark) {
+                basePaint.setShader(new LinearGradient(
+                        x0, y0, x0 + w, y0 + h,
+                        new int[]{0xFF141720, 0xFF191B23, 0xFF1E1A19},
+                        new float[]{0f, 0.52f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                warmGlowPaint.setShader(new RadialGradient(
+                        x0 + 0.18f * w, y0 + 0.10f * h, 0.85f * maxDim,
+                        0x2E6B8FA3, 0x006B8FA3, Shader.TileMode.CLAMP
+                ));
+                coolGlowPaint.setShader(new RadialGradient(
+                        x0 + 0.85f * w, y0 + 0.82f * h, 0.90f * maxDim,
+                        0x24C68B59, 0x00C68B59, Shader.TileMode.CLAMP
+                ));
+            } else {
+                basePaint.setShader(new LinearGradient(
+                        x0, y0, x0 + w, y0 + h,
+                        new int[]{0xFFF5EFE6, 0xFFECE6DC, 0xFFE3E9EE},
+                        new float[]{0f, 0.52f, 1f},
+                        Shader.TileMode.CLAMP
+                ));
+                warmGlowPaint.setShader(new RadialGradient(
+                        x0 + 0.15f * w, y0 + 0.08f * h, 0.85f * maxDim,
+                        0x38E8C8A6, 0x00E8C8A6, Shader.TileMode.CLAMP
+                ));
+                coolGlowPaint.setShader(new RadialGradient(
+                        x0 + 0.88f * w, y0 + 0.85f * h, 0.90f * maxDim,
+                        0x3895B8CC, 0x0095B8CC, Shader.TileMode.CLAMP
+                ));
+            }
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty()) return;
+            canvas.drawRect(bounds, basePaint);
+            canvas.drawRect(bounds, warmGlowPaint);
+            canvas.drawRect(bounds, coolGlowPaint);
+        }
+
+        @Override public void setAlpha(int alpha) {
+            basePaint.setAlpha(alpha);
+            warmGlowPaint.setAlpha(alpha);
+            coolGlowPaint.setAlpha(alpha);
+        }
+
+        @Override public void setColorFilter(ColorFilter colorFilter) {
+            basePaint.setColorFilter(colorFilter);
+            warmGlowPaint.setColorFilter(colorFilter);
+            coolGlowPaint.setColorFilter(colorFilter);
+        }
+
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
     }
 }
